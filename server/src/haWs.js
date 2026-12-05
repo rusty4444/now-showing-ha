@@ -66,7 +66,7 @@ export function createHaWsClient({ haUrl, haToken, onStateChange, onError }) {
       send({ id: msgId, type: 'auth', access_token: haToken });
       // Start periodic ping to keep the HA WS connection alive (10s idle timeout)
       if (pingTimer) clearInterval(pingTimer);
-      pingTimer = setInterval(() => send({ type: 'ping' }), 50000);
+      pingTimer = setInterval(() => send({ id: ++msgId, type: 'ping' }), 50000);
     });
 
     ws.on('message', (raw) => {
