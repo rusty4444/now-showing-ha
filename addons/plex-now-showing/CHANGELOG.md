@@ -3,6 +3,12 @@
 All notable changes to the Now Showing add-on will be documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 2.3.12 - 2026-12-08
+
+### Fixed
+- WebSocket ping messages now carry a unique incrementing `id` field, which Home Assistant 2026.12 requires for every command message.
+- Aligned the Home Assistant add-on and Node server version metadata at `2.3.12`.
+
 ## 2.3.11 - 2026-11-17
 
 ### Changed
