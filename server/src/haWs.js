@@ -7,7 +7,7 @@
 
 import WebSocket from 'ws';
 
-export function createHaWsClient({ haUrl, haToken, onStateChange, onError }) {
+export function createHaWsClient({ haUrl, haToken, onStateChange, onError, pingIntervalMs = 50000, WebSocketImpl = WebSocket }) {
   let ws = null;
   let reconnectTimer = null;
   let pingTimer = null;
@@ -24,7 +24,7 @@ export function createHaWsClient({ haUrl, haToken, onStateChange, onError }) {
   }
 
   function send(msg) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (ws && ws.readyState === WebSocketImpl.OPEN) {
       ws.send(JSON.stringify(msg));
     }
   }
@@ -50,7 +50,7 @@ export function createHaWsClient({ haUrl, haToken, onStateChange, onError }) {
     subscribed = false;
 
     try {
-      ws = new WebSocket(url);
+      ws = new WebSocketImpl(url);
     } catch (err) {
       console.error(`[ha-ws] connection failed: ${err.message}`);
       connecting = false;
@@ -66,7 +66,7 @@ export function createHaWsClient({ haUrl, haToken, onStateChange, onError }) {
       send({ id: msgId, type: 'auth', access_token: haToken });
       // Start periodic ping to keep the HA WS connection alive (10s idle timeout)
       if (pingTimer) clearInterval(pingTimer);
-      pingTimer = setInterval(() => send({ type: 'ping' }), 50000);
+      pingTimer = setInterval(() => { msgId++; send({ id: msgId, type: 'ping' }); }, pingIntervalMs);
     });
 
     ws.on('message', (raw) => {
