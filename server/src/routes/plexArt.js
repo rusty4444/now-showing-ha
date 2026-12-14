@@ -7,6 +7,7 @@
 // Anything else is rejected to prevent SSRF-style abuse of the proxy.
 
 import { Router } from 'express';
+import { safeProxyPath } from './proxyPath.js';
 
 export function plexArtRoute({ config, fetchImpl = globalThis.fetch }) {
   const r = Router();
@@ -16,8 +17,8 @@ export function plexArtRoute({ config, fetchImpl = globalThis.fetch }) {
       return res.status(503).json({ error: 'plex_not_configured' });
     }
 
-    const path = String(req.query.path || '');
-    if (!path.startsWith('/library/')) {
+    const path = safeProxyPath(req.query.path, ['/library/']);
+    if (!path) {
       return res.status(400).json({ error: 'path_must_be_library_relative' });
     }
 
