@@ -4,6 +4,12 @@ Cinema-style now-playing and coming-soon kiosk for Home Assistant, installed
 straight from the Home Assistant add-on store. One click, no long-lived access
 token, no Docker command line.
 
+## What's new in 2.3.13
+
+- **Poster retry** — if the poster fails to load when playback starts (common
+  for the first few seconds of a new Plex session), the kiosk now retries it
+  instead of leaving the poster blank until you pause and play.
+
 ## What's new in 2.3.12
 
 - **WebSocket ping fix** — ping messages now carry a unique incrementing `id`

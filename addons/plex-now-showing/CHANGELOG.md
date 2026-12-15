@@ -3,6 +3,12 @@
 All notable changes to the Now Showing add-on will be documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## 2.3.13 - 2026-12-15
+
+### Fixed
+- The poster no longer stays blank when the first artwork request fails at the start of playback. The kiosk now retries the poster with backoff and, if it still fails, tries again on the next state update. Previously it only recovered after a pause/play.
+- Aligned the Home Assistant add-on and Node server version metadata at `2.3.13`.
+
 ## 2.3.12 - 2026-12-08
 
 ### Fixed
