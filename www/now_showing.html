@@ -5742,7 +5742,7 @@
         if (loadSeq !== posterLoadSeq) return;
         posterAttempts += 1;
         if (posterAttempts > 6) {
-          if (currentMediaKey === mediaKey) currentMediaKey = null;
+          if (currentMediaKey === mediaKey) currentMediaKey = '';
           return;
         }
         setTimeout(() => {
