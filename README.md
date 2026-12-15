@@ -6,8 +6,8 @@
   </a>
 </p>
 
-> This README describes Now Showing v2.3.12. This maintenance release updates
-> the add-on's WebSocket client (ping id fix) while preserving the existing v2.3 behaviour
+> This README describes Now Showing v2.3.13. This maintenance release fixes a
+> blank poster at the start of playback while preserving the existing v2.3 behaviour
 > and configuration.
 
 A full-screen cinema marquee display for Home Assistant that shows what is
@@ -52,15 +52,15 @@ not exposed to the tablet browser.
 
 ## What's Changed Since The Last Release
 
-V2.3.12 is a maintenance release following v2.3.11. It updates the Node server's
-WebSocket client dependency and a ping-id fix without changing the add-on configuration or
-runtime requirements.
+V2.3.13 is a maintenance release following v2.3.12. It fixes the poster staying
+blank when the first artwork request fails, without changing the add-on
+configuration or runtime requirements.
 
-| Area | V2.3.12 change |
+| Area | V2.3.13 change |
 |------|---------------|
-| WebSocket client | Ping messages now carry a unique incrementing `id` field; Home Assistant 2026.12 logs errors for pings without one. No other behaviour changed. |
+| Poster loading | A failed poster load is retried with backoff (up to six attempts), then retried again on the next state update. Previously the poster stayed blank until playback state changed. |
 | Compatibility | Node.js `>=20` remains the runtime floor; all five architecture builds and the add-on config check passed before merge. |
-| Release package | Home Assistant add-on and Node server metadata are aligned at `2.3.12`. |
+| Release package | Home Assistant add-on and Node server metadata are aligned at `2.3.13`. |
 
 
 ## Features
@@ -187,7 +187,7 @@ http://<docker-host>:8099/now_showing.html
 ```
 
 For the stable v2 release, keep `TAG=latest` or pin this release with
-`TAG=2.3.12`. For the rolling `dev` branch image, set this in `docker/.env`:
+`TAG=2.3.13`. For the rolling `dev` branch image, set this in `docker/.env`:
 
 ```env
 TAG=dev
