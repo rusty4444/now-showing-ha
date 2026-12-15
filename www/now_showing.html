@@ -5715,10 +5715,10 @@
         if (posterSwapTimer) clearTimeout(posterSwapTimer);
         if (posterTransitionResetTimer) clearTimeout(posterTransitionResetTimer);
         posterAreaNext.style.transition = '';
-        posterAreaNext.style.backgroundImage = `url(${artworkUrl})`;
+        posterAreaNext.style.backgroundImage = `url(${img.src})`;
         posterAreaNext.classList.add('loaded');
         // Also update blurred background for landscape mode
-        posterBgBlur.style.backgroundImage = `url(${artworkUrl})`;
+        posterBgBlur.style.backgroundImage = `url(${img.src})`;
         posterBgBlur.classList.add('loaded');
         posterSwapTimer = setTimeout(() => {
           posterArea.style.backgroundImage = posterAreaNext.style.backgroundImage;
@@ -5732,6 +5732,23 @@
           }, 50);
           posterSwapTimer = null;
         }, 900);
+      };
+      // Artwork is often not ready for the first few seconds of a new session
+      // (the media_player proxy errors until the server has the thumbnail).
+      // Retry with backoff; while the poster is missing, keep the media key
+      // unset so a fresh entity_picture on the next poll also gets a go.
+      let posterAttempts = 0;
+      img.onerror = () => {
+        if (loadSeq !== posterLoadSeq) return;
+        posterAttempts += 1;
+        if (posterAttempts > 6) {
+          if (currentMediaKey === mediaKey) currentMediaKey = '';
+          return;
+        }
+        setTimeout(() => {
+          if (loadSeq !== posterLoadSeq) return;
+          img.src = artworkUrl + (artworkUrl.includes('?') ? '&' : '?') + '_retry=' + posterAttempts;
+        }, Math.min(15000, 1500 * posterAttempts));
       };
       posterAreaNext.classList.remove('loaded');
       posterAreaNext.style.backgroundImage = '';
