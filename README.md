@@ -81,6 +81,7 @@ Soon and what is already available to watch
 | Responsiveness | The next poster is preloaded. Feeds are cached so a slow or restarting Radarr/Sonarr never stalls or blanks the kiosk, and setup changes apply straight away. |
 | Bulbs | The marquee bulbs chase as a clean one-on, one-off alternation. |
 | Fix | In `coming_soon` mode, a playback start or stop could briefly replace or blank the Coming Soon poster. |
+| Security | Radarr and Sonarr API keys are no longer included in the Coming Soon feed sent to the browser. See the upgrade notes below. |
 
 ### Upgrading from 2.x
 
@@ -89,6 +90,11 @@ Soon and what is already available to watch
 - The update asks for access to the Home Assistant config folder. That is only
   used by the optional `lovelace_cards` feature, to copy two card files into
   `config/www/showtime/`. With the option off, nothing there is read or written.
+- **API keys:** up to 2.x the Coming Soon feed carried fallback artwork URLs
+  containing your Radarr and Sonarr API keys, readable by anyone who could
+  open the kiosk port. 3.0 proxies that artwork instead. If port 8099 was
+  reachable by people you would not give those keys to, regenerate the keys
+  in Radarr and Sonarr after updating.
 - Kiosk URLs are unchanged. `/now_showing.html` still works, and `/showtime`
   is a shorter alias for the same page.
 - If you ran two instances or a Fully Kiosk switcher to combine Now Showing

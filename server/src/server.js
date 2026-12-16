@@ -30,9 +30,10 @@ import { plexArtRoute } from './routes/plexArt.js';
 import { nightModeRoute } from './routes/nightMode.js';
 import { comingSoonRoute } from './routes/comingSoon.js';
 import { showtimeRoute } from './routes/showtime.js';
+import { arrArtRoute } from './routes/arrArt.js';
 import { setupRoute } from './routes/setup.js';
 import { createOverlayStore, applyOverlay } from './overlayStore.js';
-import { syncLovelaceCards } from './lovelaceCards.js';
+import { syncLovelaceCardsWithRetry } from './lovelaceCards.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
@@ -111,6 +112,7 @@ export function createApp({ config, haClient, overlayStore, baseConfig, sectionD
   app.use(mediaInfoRoute({ cache: mediaInfoCache, config }));
   app.use(artworkRoute({ config }));
   app.use(plexArtRoute({ config }));
+  app.use(arrArtRoute({ config }));
   app.use(nightModeRoute({ haClient, config }));
   app.use(comingSoonRoute({ cache: comingSoonCache, tmdbCache, config }));
   app.use(showtimeRoute({ cache: comingSoonCache, tmdbCache, config, sectionDeadlineMs }));
@@ -235,7 +237,8 @@ if (isDirectRun) {
   app.listen(config.port, () => {
     console.log(`plex-now-showing-server v${pkg.version} listening on :${config.port} (mode=${config.mode}, backend=${config.backend})`);
     // Install or remove the bundled dashboard cards. Never blocks or fails
-    // the kiosk: syncLovelaceCards() logs and swallows its own errors.
-    void syncLovelaceCards({ config });
+    // the kiosk: it logs and swallows its own errors, and retries for a few
+    // minutes in case Home Assistant is still starting.
+    void syncLovelaceCardsWithRetry({ config });
   });
 }

@@ -24,6 +24,10 @@ Showtime was called Now Showing before 3.0. Existing installs update in place.
   Home Assistant config folder.
 - **Cleaner bulb chase** — the marquee bulbs alternate one on, one off around
   the frame.
+- **API keys stay on the server** — the Coming Soon feed no longer includes
+  your Radarr and Sonarr API keys in fallback artwork URLs. If your kiosk
+  port was reachable by people who should not have those keys, regenerate
+  them after updating.
 - **Nothing changes until you opt in** — the slug, image, kiosk URL and your
   saved settings are untouched, and the default mode is still `now_showing`.
 

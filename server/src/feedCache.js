@@ -12,33 +12,39 @@
 //   - a failed refresh keeps the last good value (up to MAX_STALE_FACTOR x
 //     the TTL), so a Radarr restart does not blank the rotation.
 //
-// invalidate() drops everything; an in-flight fetch started before it will
-// not write its (now outdated) result back.
+// invalidate() drops entries; a fetch that was in flight for a dropped entry
+// will not write its (now outdated) result back, and other keys are
+// unaffected.
 
 const MAX_STALE_FACTOR = 8;
 
 export function createFeedCache(ttlMs) {
   const entries = new Map();
-  let generation = 0;
 
   function refresh(key, loader) {
-    const gen = generation;
     const entry = entries.get(key) || {};
-    entry.inflight = Promise.resolve()
+    entries.set(key, entry);
+    // A completion only counts if this exact fetch still belongs to the
+    // entry currently stored under the key.
+    const current = () => entries.get(key) === entry && entry.inflight === inflight;
+    const inflight = Promise.resolve()
       .then(loader)
       .then((value) => {
-        if (gen === generation) entries.set(key, { value, storedAt: Date.now() });
+        if (current()) {
+          entry.value = value;
+          entry.storedAt = Date.now();
+          entry.inflight = null;
+        }
         return value;
       }, (err) => {
-        const current = entries.get(key);
-        if (gen === generation && current) {
-          current.inflight = null;
-          if (current.value === undefined) entries.delete(key);
+        if (current()) {
+          entry.inflight = null;
+          if (entry.value === undefined) entries.delete(key);
         }
         throw err;
       });
-    entries.set(key, entry);
-    return entry.inflight;
+    entry.inflight = inflight;
+    return inflight;
   }
 
   async function load(key, loader) {
@@ -50,13 +56,14 @@ export function createFeedCache(ttlMs) {
         if (!entry.inflight) refresh(key, loader).catch(() => { /* keep serving stale */ });
         return entry.value;
       }
+      // Too old to show: forget the value and wait for a real answer.
+      entry.value = undefined;
     }
     if (entry && entry.inflight) return entry.inflight;
     return refresh(key, loader);
   }
 
   function invalidate(key) {
-    generation += 1;
     if (key == null) entries.clear();
     else entries.delete(key);
   }

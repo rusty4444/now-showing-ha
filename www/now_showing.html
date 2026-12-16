@@ -3840,6 +3840,10 @@
         if (field) field.style.display = isComingSoon ? 'none' : '';
       }
       if (!isComingSoon) syncSetupBackendFields();
+      // Recently Added can read from Plex, so its URL and token must stay
+      // reachable whenever that section is in play, whatever the backend.
+      const plexDetails = document.getElementById('cfgPlexMetadataDetails');
+      if (plexDetails && showsRecent) plexDetails.style.display = '';
       syncSetupVisualPreview();
     }
 
@@ -4938,7 +4942,15 @@
         tags.push(hrs > 0 ? `${hrs}h ${rem}m` : `${mins}m`);
       }
       if (d.state === 'paused') tags.push('Paused');
-      infoMeta.innerHTML = tags.map(t => `<span class="info-tag">${t}</span>`).join('');
+      // Tags carry text from Radarr, Sonarr, Plex and Home Assistant: build
+      // nodes with textContent, never markup.
+      infoMeta.textContent = '';
+      for (const t of tags) {
+        const span = document.createElement('span');
+        span.className = 'info-tag';
+        span.textContent = t;
+        infoMeta.appendChild(span);
+      }
       // Genre chips (#20) append to the same row so they flow naturally on a
       // single line when there's room and wrap when there isn't. Populated
       // only once /api/media-info returns; until then the row just shows
@@ -4986,7 +4998,13 @@
             const gb = mi.fileSize / (1024 * 1024 * 1024);
             techTags.push(gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(mi.fileSize / (1024 * 1024))} MB`);
           }
-          infoTech.innerHTML = techTags.map(t => `<span class="info-tech">${t}</span>`).join('');
+          infoTech.textContent = '';
+          for (const t of techTags) {
+            const span = document.createElement('span');
+            span.className = 'info-tech';
+            span.textContent = t;
+            infoTech.appendChild(span);
+          }
         }
       }
 
@@ -5567,23 +5585,29 @@
     // ===== FETCH NOW-SHOWING DATA FROM HA =====
     async function fetchNowShowingData() {
       if (isRotationMode()) return fetchComingSoonData();
+      liveFetchFailed = false;
       const live = await fetchLiveData();
       // Showtime: playback always wins; otherwise fall through to the
       // Recently Added / Coming Soon rotation.
       if (live || DISPLAY_MODE !== 'showtime') return live;
+      // "Could not ask" is not "nothing is playing": a brief Home Assistant
+      // hiccup mid-film must not swap the live poster for a rotation poster.
+      if (liveFetchFailed && currentMediaData && !currentMediaData.comingSoon) return currentMediaData;
       return fetchComingSoonData();
     }
 
+    let liveFetchFailed = false;
     async function fetchLiveData() {
       // Unified-server path: /api/state is already normalised.
       await serverModeReady;
       if (SERVER_MODE) {
         try {
           const resp = await fetch('/api/state');
-          if (!resp.ok) return null;
+          if (!resp.ok) { liveFetchFailed = true; return null; }
           return await resp.json();  // null when nothing is playing
         } catch (err) {
           console.warn('Server state fetch error:', err);
+          liveFetchFailed = true;
           return null;
         }
       }
@@ -5921,7 +5945,7 @@
       // page origin, not HA_URL (which points to Home Assistant).
       const artworkUrl = data.artwork.startsWith('http')
         ? data.artwork
-        : (data.artwork.startsWith('/api/artwork') || data.artwork.startsWith('/api/plex-art'))
+        : (data.artwork.startsWith('/api/artwork') || data.artwork.startsWith('/api/plex-art') || data.artwork.startsWith('/api/arr-art'))
           ? window.location.origin + data.artwork
           : `${HA_URL}${data.artwork}`;
 
@@ -6168,6 +6192,7 @@
             // Supersede any poll still in flight so a stale rotation
             // poster cannot land on top of live playback.
             pollSeq++;
+            pollQueued = false;
             showMedia(data);
             debugLogMsg(`[SSE] State: ${data.state} | ${data.title || '?'}`);
           } else if (DISPLAY_MODE === 'showtime') {
@@ -6176,7 +6201,9 @@
             void poll();
             debugLogMsg('[SSE] No media — back to rotation');
           } else {
-            // null or no state field = nothing playing
+            // null or no state field = nothing playing. Supersede any poll
+            // in flight so a stale "playing" answer cannot undo this.
+            pollSeq++;
             showIdle();
             debugLogMsg('[SSE] No media — idle');
           }

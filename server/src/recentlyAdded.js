@@ -100,6 +100,9 @@ async function fetchImports({ base, apiKey, extra = '', idKey, wanted, cutoff, f
     const records = Array.isArray(data?.records) ? data.records : (Array.isArray(data) ? data : []);
     let reachedCutoff = false;
     for (const rec of records) {
+      // A record without a usable date is skipped, not treated as ancient
+      // (new Date(null) is 1970, which would end the walk early).
+      if (!rec || !rec.date) continue;
       const ts = new Date(rec.date).getTime();
       if (!Number.isFinite(ts)) continue;
       if (ts < cutoff) { reachedCutoff = true; break; }
@@ -111,10 +114,13 @@ async function fetchImports({ base, apiKey, extra = '', idKey, wanted, cutoff, f
     }
     const lastPage = records.length < HISTORY_PAGE_SIZE;
     if (reachedCutoff || lastPage) break;
-    // Enough titles for the rotation, plus one page of slack so the episode
-    // counts of the last title are not cut short.
-    if (distinct.size > wanted) break;
-    if (page === HISTORY_MAX_PAGES) truncated = true;
+    // Stopping here leaves newer-than-cutoff history unread, either because
+    // we already have more titles than the rotation needs or because we hit
+    // the page cap. Episode counts are then a floor ("12+ new episodes").
+    if (distinct.size > wanted || page === HISTORY_MAX_PAGES) {
+      truncated = true;
+      break;
+    }
   }
   return { events, truncated };
 }
@@ -208,8 +214,8 @@ async function fetchSonarrRecent({ config, fetchImpl, cutoff, now, wanted }) {
   }));
   return detailed.filter(Boolean).map(({ entry, series, ep }) => {
     const { ts, episodes } = entry;
-    const season = Number(ep.seasonNumber);
-    const number = Number(ep.episodeNumber);
+    const season = toNumber(ep.seasonNumber);
+    const number = toNumber(ep.episodeNumber);
     const hasNumbers = episodes.size === 1 && Number.isFinite(season) && Number.isFinite(number);
     let subtitle = '';
     if (episodes.size > 1) {
@@ -260,6 +266,7 @@ async function fetchPlexRecent({ config, fetchImpl, cutoff, now }) {
   const shows = [];
   const seenShows = new Set();
   const sorted = list
+    .filter(item => item && item.addedAt != null && item.addedAt !== '')
     .map(item => ({ item, ts: Number(item.addedAt) * 1000 }))
     .filter(({ ts }) => Number.isFinite(ts) && ts >= cutoff)
     .sort((a, b) => b.ts - a.ts);
@@ -299,10 +306,10 @@ async function fetchPlexRecent({ config, fetchImpl, cutoff, now }) {
         : item.type === 'season' ? (item.parentThumb || item.thumb)
           : item.thumb;
       let subtitle = '';
-      if (item.type === 'episode' && Number.isFinite(Number(item.parentIndex)) && Number.isFinite(Number(item.index))) {
+      if (item.type === 'episode' && Number.isFinite(toNumber(item.parentIndex)) && Number.isFinite(toNumber(item.index))) {
         subtitle = `S${pad2(item.parentIndex)}E${pad2(item.index)}${item.title ? ` / ${item.title}` : ''}`;
       } else if (item.type === 'season') {
-        subtitle = item.title || (Number.isFinite(Number(item.index)) ? `Season ${item.index}` : '');
+        subtitle = item.title || (Number.isFinite(toNumber(item.index)) ? `Season ${item.index}` : '');
       }
       shows.push({
         ...common,
@@ -364,6 +371,12 @@ function startOfDay(value) {
   const d = new Date(value);
   d.setHours(0, 0, 0, 0);
   return d;
+}
+
+// Number(null) and Number('') are 0, which would print a missing season or
+// episode as "S00E00". Missing stays NaN.
+function toNumber(v) {
+  return v == null || v === '' ? NaN : Number(v);
 }
 
 function pad2(n) {

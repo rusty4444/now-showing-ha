@@ -54,7 +54,22 @@ until you pick a new display mode.
 - If Radarr or Sonarr is briefly unreachable the kiosk keeps rotating the
   posters it already has.
 
+### Security
+- **Radarr and Sonarr API keys are no longer sent to the kiosk browser.** Up
+  to 2.x, the Coming Soon feed (`/api/coming-soon`) included fallback artwork
+  URLs with `?apikey=` in them, so anyone who could open the kiosk port could
+  read both keys. Fallback artwork now goes through a server-side proxy
+  (`/api/arr-art`). If your port 8099 was reachable by people you would not
+  give those keys to, regenerate them in Radarr and Sonarr (Settings →
+  General) after updating. This affected add-on and Docker installs with
+  Radarr or Sonarr configured.
+- Text from Radarr, Sonarr, Plex and Home Assistant shown in the info panel
+  (content rating, media details) is now always inserted as text, never as
+  markup.
+
 ### Fixed
+- In Showtime and Now Showing modes, a stale answer arriving after playback
+  stopped could put the finished title back on screen until the next update.
 - In `coming_soon` mode a playback start or stop pushed from Home Assistant
   could replace the Coming Soon poster with the playing title, or blank it,
   until the next rotation tick.

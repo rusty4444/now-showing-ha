@@ -78,3 +78,23 @@ test('invalidate drops values, and a fetch started before it cannot write a stal
   cache.invalidate('k');
   assert.equal(cache.size(), 0);
 });
+
+test('invalidating one key leaves another key\'s in-flight fetch fully working', async () => {
+  const cache = createFeedCache(60000);
+  const gate = deferred();
+  const pending = cache.load('b', () => gate.promise);
+  cache.invalidate('a');
+  gate.resolve('b1');
+  assert.equal(await pending, 'b1');
+  let calls = 0;
+  assert.equal(await cache.load('b', async () => { calls += 1; return 'b2'; }), 'b1');
+  assert.equal(calls, 0, 'the completed fetch was stored, so no reload is needed');
+
+  // Same, but the in-flight fetch fails: the key must recover on the next request.
+  const fail = deferred();
+  const failing = cache.load('c', () => fail.promise);
+  cache.invalidate('a');
+  fail.reject(new Error('down'));
+  await assert.rejects(failing, /down/);
+  assert.equal(await cache.load('c', async () => 'c-ok'), 'c-ok');
+});

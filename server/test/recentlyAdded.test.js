@@ -148,7 +148,8 @@ test('a busy library: pages until enough shows are found, then stops; counts pas
   const one = await fetchRecentlyAddedItems({ config: cfg, fetchImpl, now: NOW });
   // Wanted 1 show: page 2 reveals a second, so the walk stops there.
   assert.deepEqual(pagesAsked, [1, 2]);
-  assert.deepEqual(one.map(i => `${i.title}|${i.subtitle}`), ['Show 21|250 new episodes']);
+  // Later pages were left unread, so the count is a floor.
+  assert.deepEqual(one.map(i => `${i.title}|${i.subtitle}`), ['Show 21|250+ new episodes']);
 
   pagesAsked.length = 0;
   cfg.recentlyAdded.showsCount = 5;
@@ -157,6 +158,55 @@ test('a busy library: pages until enough shows are found, then stops; counts pas
   assert.deepEqual(many.map(i => `${i.title}|${i.subtitle}`), [
     'Show 21|250+ new episodes', 'Show 22|200+ new episodes', 'Show 23|300+ new episodes',
   ]);
+});
+
+test('stopping early because enough shows were found also marks episode counts as a floor', async () => {
+  // Page 1: two episodes each of shows 10 and 20, then 246 of show 30. More of show 10 sits on page 2.
+  const recs = [];
+  const at = (i) => new Date(NOW.getTime() - i * 60000).toISOString();
+  for (let i = 0; i < 250; i += 1) {
+    const seriesId = i < 2 ? 10 : i < 4 ? 20 : 30;
+    recs.push({ seriesId, episodeId: 5000 + i, eventType: IMPORTED, date: at(i) });
+  }
+  const pagesAsked = [];
+  const fetchImpl = async (url) => {
+    const m = url.match(/history\?page=(\d+)/);
+    if (m) { pagesAsked.push(Number(m[1])); return response({ records: m[1] === '1' ? recs : [] }); }
+    const s = url.match(/series\/(\d+)$/);
+    return s ? response({ id: Number(s[1]), title: `Show ${s[1]}` }) : response({}, false, 404);
+  };
+  const cfg = { comingSoon: { sonarrUrl: 'http://sonarr.lan', sonarrApiKey: 'k' }, recentlyAdded: { source: 'arr', moviesCount: 0, showsCount: 2, maxAgeDays: 30 } };
+  const items = await fetchRecentlyAddedItems({ config: cfg, fetchImpl, now: NOW });
+  assert.deepEqual(pagesAsked, [1]);
+  assert.deepEqual(items.map(i => `${i.title}|${i.subtitle}`), ['Show 10|2+ new episodes', 'Show 20|2+ new episodes']);
+});
+
+test('odd upstream data: null records, missing dates and missing episode numbers', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('radarr')) {
+      return response({ records: [
+        null,
+        { movieId: 9, eventType: 'grabbed', date: null },
+        { movieId: 1, eventType: IMPORTED, date: daysAgo(1), movie: { id: 1, title: 'After The Null', hasFile: true } },
+      ] });
+    }
+    if (/series\/10$/.test(url)) return response({ id: 10, title: 'No Numbers' });
+    if (/episode\/100$/.test(url)) return response({ id: 100, seasonNumber: null, episodeNumber: null, title: 'Pilot' });
+    return response({ records: [{ seriesId: 10, episodeId: 100, eventType: IMPORTED, date: daysAgo(1) }] });
+  };
+  const items = await fetchRecentlyAddedItems({ config: arrConfig(), fetchImpl, now: NOW });
+  // A null date must not end the walk, and a missing number must not print S00E00.
+  assert.deepEqual(items.map(i => `${i.title}|${i.subtitle}`), ['No Numbers|', 'After The Null|']);
+
+  const plex = { plexUrl: 'http://plex.lan:32400', plexToken: 't', comingSoon: {}, recentlyAdded: { source: 'plex', moviesCount: 5, showsCount: 5, maxAgeDays: 30 } };
+  const secs = Math.floor(NOW.getTime() / 1000) - 3600;
+  const plexFetch = async () => response({ MediaContainer: { Metadata: [
+    null,
+    { type: 'movie', title: 'No Date' },
+    { type: 'episode', title: 'Untitled Ep', grandparentTitle: 'Plex No Numbers', addedAt: secs },
+  ] } });
+  const plexItems = await fetchRecentlyAddedItems({ config: plex, fetchImpl: plexFetch, now: NOW });
+  assert.deepEqual(plexItems.map(i => `${i.title}|${i.subtitle}`), ['Plex No Numbers|']);
 });
 
 test('a show whose details cannot be fetched is dropped without failing the feed', async () => {

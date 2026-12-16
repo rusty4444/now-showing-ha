@@ -1,4 +1,5 @@
 import { fetchTmdbReleaseDates, hasTmdb } from './tmdb.js';
+import { arrArtPath } from './routes/arrArt.js';
 
 const DAY_MS = 86400000;
 const DEFAULT_LOOKAHEAD_DAYS = 90;
@@ -106,8 +107,10 @@ async function fetchRadarrItems({ config, fetchImpl, start, end, now, tmdbCache,
         overview: item.overview || '',
         posterUrl: imageUrl(item.images, 'poster'),
         fanartUrl: imageUrl(item.images, 'fanart'),
-        localPosterUrl: id ? `${base}/api/v3/MediaCover/${id}/poster.jpg?apikey=${encodeURIComponent(c.radarrApiKey)}` : '',
-        localFanartUrl: id ? `${base}/api/v3/MediaCover/${id}/fanart.jpg?apikey=${encodeURIComponent(c.radarrApiKey)}` : '',
+        // Fallback artwork from Radarr's own cache, via the same-origin proxy:
+        // the API key never goes into a URL the browser sees.
+        localPosterUrl: arrArtPath('radarr', id, 'poster'),
+        localFanartUrl: arrArtPath('radarr', id, 'fanart'),
       };
     });
 }
@@ -274,8 +277,8 @@ async function fetchSonarrItems({ config, fetchImpl, start, end, now }) {
         overview: item.overview || '',
         posterUrl: imageUrl(series.images, 'poster'),
         fanartUrl: imageUrl(series.images, 'fanart'),
-        localPosterUrl: id ? `${base}/api/v3/MediaCover/${id}/poster.jpg?apikey=${encodeURIComponent(config.sonarrApiKey)}` : '',
-        localFanartUrl: id ? `${base}/api/v3/MediaCover/${id}/fanart.jpg?apikey=${encodeURIComponent(config.sonarrApiKey)}` : '',
+        localPosterUrl: arrArtPath('sonarr', id, 'poster'),
+        localFanartUrl: arrArtPath('sonarr', id, 'fanart'),
         seriesTitle: series.title || '',
         seasonNumber: item.seasonNumber || null,
         episodeNumber: item.episodeNumber || null,

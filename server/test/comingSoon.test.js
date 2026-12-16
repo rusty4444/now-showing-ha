@@ -92,10 +92,12 @@ test('fetchComingSoonItems interleaves Radarr movies and first Sonarr episode pe
   assert.equal(items.length, 2);
   assert.equal(items[0].title, 'Dune Messiah');
   assert.equal(items[0].countdown, 'In 1 week');
-  assert.equal(items[0].localPosterUrl, 'http://radarr.local:7878/api/v3/MediaCover/10/poster.jpg?apikey=rk');
+  // Fallback artwork goes through the same-origin proxy: no API key in any URL.
+  assert.equal(items[0].localPosterUrl, '/api/arr-art?service=radarr&id=10&type=poster');
   assert.equal(items[1].title, 'New Show');
   assert.equal(items[1].subtitle, 'S01E01 / Pilot');
-  assert.equal(items[1].localFanartUrl, 'http://sonarr.local:8989/api/v3/MediaCover/20/fanart.jpg?apikey=sk');
+  assert.equal(items[1].localFanartUrl, '/api/arr-art?service=sonarr&id=20&type=fanart');
+  assert.ok(!JSON.stringify(items).includes('apikey'));
 });
 
 test('format helpers match coming-soon-card style', () => {

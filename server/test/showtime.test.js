@@ -303,6 +303,55 @@ test('config: new display modes, Recently Added env parsing and validation', () 
   assert.equal(loadConfig({ SUPERVISOR_TOKEN: 'x' }).config.displayMode, 'now_showing');
 });
 
+test('no feed puts a Radarr or Sonarr API key in front of the browser', async (t) => {
+  stubUpstreams(t);
+  const url = await startApp(t);
+  for (const path of ['/api/showtime', '/api/coming-soon', '/api/recently-added']) {
+    const text = await realFetch(`${url}${path}`).then(r => r.text());
+    assert.ok(!/apikey/i.test(text), `${path} mentions apikey`);
+    assert.ok(!/"[^"]*[?&=](rk|sk)"/.test(text), `${path} carries a key`);
+  }
+  const soon = await realFetch(`${url}/api/coming-soon`).then(r => r.json());
+  assert.equal(soon.items[0].localPosterUrl, '/api/arr-art?service=radarr&id=9&type=poster');
+});
+
+test('GET /api/arr-art proxies a cover with the key in a header, and validates every part of the request', async (t) => {
+  const calls = stubUpstreams(t);
+  const inner = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (u, options = {}) => {
+    if (String(u).includes('/MediaCover/')) {
+      seen.push({ url: String(u), key: options.headers?.['X-Api-Key'] });
+      if (String(u).includes('/404/')) return { ok: false, status: 404, headers: new Map() };
+      return { ok: true, status: 200, headers: new Map([['content-type', 'image/jpeg']]), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    }
+    return inner(u, options);
+  };
+  const url = await startApp(t);
+  const ok = await realFetch(`${url}/api/arr-art?service=sonarr&id=7&type=fanart`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await ok.arrayBuffer())], [1, 2, 3]);
+  assert.deepEqual(seen, [{ url: 'http://sonarr.lan:8989/api/v3/MediaCover/7/fanart.jpg', key: 'sk' }]);
+
+  assert.equal((await realFetch(`${url}/api/arr-art?service=radarr&id=404&type=poster`)).status, 404);
+  for (const bad of [
+    'service=plex&id=1&type=poster',
+    'service=radarr&id=1&type=banner',
+    'service=radarr&id=../../system/status&type=poster',
+    'service=radarr&id=1%2F..%2F2&type=poster',
+    'service=radarr&id=&type=poster',
+    'service=radarr&id=1&type=poster/../../../config',
+  ]) {
+    assert.equal((await realFetch(`${url}/api/arr-art?${bad}`)).status, 400, bad);
+  }
+  assert.equal(seen.length, 2, 'rejected requests never reach Radarr/Sonarr');
+  assert.ok(calls.length >= 0);
+
+  const none = await startApp(t, config({ comingSoon: { title: 'Coming Soon' } }));
+  assert.equal((await realFetch(`${none}/api/arr-art?service=radarr&id=1&type=poster`)).status, 503);
+});
+
 test('mixSections alternates and keeps the longer tail', () => {
   assert.deepEqual(mixSections(['a1', 'a2', 'a3'], ['b1']), ['a1', 'b1', 'a2', 'a3']);
   assert.deepEqual(mixSections([], ['b1', 'b2']), ['b1', 'b2']);

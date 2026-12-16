@@ -21,6 +21,7 @@ Standalone (HACS-only) installs continue to work against the unmodified
 | GET    | `/api/coming-soon`                | Radarr/Sonarr upcoming items for Coming Soon mode       |
 | GET    | `/api/recently-added`             | Newest library arrivals (Radarr/Sonarr history or Plex) |
 | GET    | `/api/showtime`                   | Recently Added and Coming Soon mixed into one rotation  |
+| GET    | `/api/arr-art`                    | Radarr/Sonarr cover proxy (keeps API keys server-side)  |
 | GET    | `/api/config`                     | Browser-safe runtime flags (visual toggles + non-secret summary) |
 | GET    | `/api/setup`                      | Effective setup state (incl. `*Set` booleans for secrets) |
 | POST   | `/api/setup`                      | Persist overlay-edited settings to `/data/overlay.json` |

@@ -150,14 +150,24 @@ export function haWsSession({ haUrl, haToken, work, timeoutMs = 15000, WebSocket
       if (msg.type === 'auth_required') {
         ws.send(JSON.stringify({ type: 'auth', access_token: haToken }));
       } else if (msg.type === 'auth_invalid') {
-        finish(new Error(`Home Assistant rejected the token: ${msg.message || 'auth_invalid'}`));
+        const err = new Error(`Home Assistant rejected the token: ${msg.message || 'auth_invalid'}`);
+        err.refused = true;
+        finish(err);
       } else if (msg.type === 'auth_ok') {
         Promise.resolve().then(() => work(call)).then(v => finish(null, v), finish);
       } else if (msg.type === 'result' && pending.has(msg.id)) {
         const { res, rej } = pending.get(msg.id);
         pending.delete(msg.id);
-        if (msg.success) res(msg.result);
-        else rej(new Error(msg.error?.message || msg.error?.code || 'command failed'));
+        if (msg.success) {
+          res(msg.result);
+        } else {
+          // Home Assistant answered and said no (YAML-mode dashboards, not
+          // an admin, unknown command). Retrying will not change that,
+          // unlike a connection that could not be made.
+          const err = new Error(msg.error?.message || msg.error?.code || 'command failed');
+          err.refused = true;
+          rej(err);
+        }
       }
     });
     ws.on('error', (err) => finish(err));
@@ -180,7 +190,10 @@ export async function syncResources({ haUrl, haToken, cards, enable, WebSocketIm
 }
 
 // Boot-time entry point. Never throws.
-export async function syncLovelaceCards({ config, logger = console, WebSocketImpl } = {}) {
+// `retriesExhausted` is false while the caller will try again (Home
+// Assistant may simply not be up yet); on the last attempt it is true and
+// the function settles for the best it can do.
+export async function syncLovelaceCards({ config, logger = console, WebSocketImpl, retriesExhausted = true } = {}) {
   const lc = config?.lovelaceCards || {};
   const cards = loadCardManifest(config?.staticDir || '');
   if (!cards.length) return { status: 'no_cards' };
@@ -190,11 +203,36 @@ export async function syncLovelaceCards({ config, logger = console, WebSocketImp
   if (!lc.enabled) {
     // Clean up only if we installed something earlier.
     if (!hasConfigDir || !existsSync(join(haConfigDir, 'www', LOCAL_DIR, MARKER))) return { status: 'disabled' };
+    // Unregister our dashboard resources, then delete the files.
+    //  - Home Assistant refuses the command (YAML-mode dashboards): nothing
+    //    was ever registered for us, so still delete the files.
+    //  - Home Assistant cannot be reached (still starting after a reboot):
+    //    keep the files and the marker, and try again; deleting now would
+    //    leave registered resources pointing at nothing.
+    let outcome = null;
+    let resourceError = null;
     try {
-      const outcome = await syncResources({ haUrl: config.haUrl, haToken: config.haToken, cards, enable: false, WebSocketImpl });
+      outcome = await syncResources({ haUrl: config.haUrl, haToken: config.haToken, cards, enable: false, WebSocketImpl });
+    } catch (err) {
+      resourceError = err;
+    }
+    try {
+      if (resourceError && !resourceError.refused) {
+        if (!retriesExhausted) {
+          logger.warn(`[cards] could not reach Home Assistant to remove dashboard resources yet (${resourceError.message})`);
+          return { status: 'retry', message: resourceError.message };
+        }
+        logger.warn(`[cards] could not reach Home Assistant (${resourceError.message}); the bundled cards were left in place and removal will be retried when the add-on next starts`);
+        return { status: 'error', message: resourceError.message };
+      }
       const { removed } = removeCards({ haConfigDir, cards });
-      logger.log(`[cards] lovelace_cards is off: removed ${removed.length} file(s) and ${outcome.filter(o => o.action === 'removed').length} dashboard resource(s)`);
-      return { status: 'removed', outcome, removed };
+      const count = outcome ? outcome.filter(o => o.action === 'removed').length : 0;
+      logger.log(`[cards] lovelace_cards is off: removed ${removed.length} file(s) and ${count} dashboard resource(s)`);
+      if (resourceError) {
+        logger.warn(`[cards] dashboard resources could not be checked (${resourceError.message}). `
+          + `If you added ${LOCAL_URL_PREFIX}... resources by hand, remove them under Settings > Dashboards > Resources.`);
+      }
+      return { status: 'removed', outcome: outcome || [], removed };
     } catch (err) {
       logger.warn(`[cards] could not remove bundled cards: ${err.message}`);
       return { status: 'error', message: err.message };
@@ -216,6 +254,10 @@ export async function syncLovelaceCards({ config, logger = console, WebSocketImp
     try {
       outcome = await syncResources({ haUrl: config.haUrl, haToken: config.haToken, cards, enable: true, WebSocketImpl });
     } catch (err) {
+      if (!retriesExhausted && !err.refused) {
+        logger.warn(`[cards] could not register dashboard resources yet (${err.message})`);
+        return { status: 'retry', copied, createdWww, message: err.message };
+      }
       logger.warn(`[cards] could not register dashboard resources (${err.message}). `
         + `If your dashboards use YAML resource mode, add ${cards.map(c => LOCAL_URL_PREFIX + c.file).join(' and ')} yourself.`);
       return { status: 'copied_only', copied, createdWww, message: err.message };
@@ -228,6 +270,26 @@ export async function syncLovelaceCards({ config, logger = console, WebSocketImp
     logger.warn(`[cards] could not install bundled cards: ${err.message}`);
     return { status: 'error', message: err.message };
   }
+}
+
+// Run syncLovelaceCards() now and, if Home Assistant could not be reached,
+// again after each delay. The add-on can start before Home Assistant Core
+// on a host reboot, so a single attempt at boot is not enough.
+export async function syncLovelaceCardsWithRetry({
+  config, logger = console, WebSocketImpl, delaysMs = [30000, 120000, 300000], sleep = defaultSleep,
+} = {}) {
+  let result;
+  for (let attempt = 0; attempt <= delaysMs.length; attempt += 1) {
+    const last = attempt === delaysMs.length;
+    result = await syncLovelaceCards({ config, logger, WebSocketImpl, retriesExhausted: last });
+    if (result.status !== 'retry') return result;
+    await sleep(delaysMs[attempt]);
+  }
+  return result;
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => { const t = setTimeout(resolve, ms); t.unref?.(); });
 }
 
 function sha256(buf) {

@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 
 import {
-  loadCardManifest, copyCards, removeCards, planResources, syncResources, syncLovelaceCards,
+  loadCardManifest, copyCards, removeCards, planResources, syncResources, syncLovelaceCards, syncLovelaceCardsWithRetry,
 } from '../src/lovelaceCards.js';
 import { loadConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
@@ -222,6 +222,50 @@ test('syncLovelaceCards: full install then full removal, and it never throws', a
   assert.deepEqual(await syncLovelaceCards({ config: { ...base, lovelaceCards: { enabled: true, haConfigDir: '' } }, logger: quiet }), { status: 'no_config_dir' });
   assert.deepEqual(await syncLovelaceCards({ config: { ...base, staticDir: tmp(t), lovelaceCards: { enabled: true, haConfigDir } }, logger: quiet }), { status: 'no_cards' });
   assert.equal((await syncLovelaceCards()).status, 'no_cards');
+});
+
+test('YAML-mode dashboards: registration is refused, files are still installed, and switching off still removes them', async (t) => {
+  const haConfigDir = tmp(t);
+  const { haUrl } = await fakeHa(t, { admin: false });
+  const base = { staticDir: WWW, haUrl, haToken: 'tok' };
+  const warnings = [];
+  const logger = { log() {}, warn: (m) => warnings.push(m) };
+  // A refusal is final: no retry even when retries are available.
+  const on = await syncLovelaceCards({ config: { ...base, lovelaceCards: { enabled: true, haConfigDir } }, logger, retriesExhausted: false });
+  assert.equal(on.status, 'copied_only');
+  assert.ok(warnings.some(w => /YAML resource mode/.test(w)));
+  assert.ok(existsSync(join(haConfigDir, 'www', 'showtime', 'coming-soon-card.js')));
+
+  const off = await syncLovelaceCards({ config: { ...base, lovelaceCards: { enabled: false, haConfigDir } }, logger, retriesExhausted: false });
+  assert.equal(off.status, 'removed');
+  assert.equal(existsSync(join(haConfigDir, 'www', 'showtime')), false);
+});
+
+test('Home Assistant not up yet: retried, and removal never deletes files while resources may still point at them', async (t) => {
+  const haConfigDir = tmp(t);
+  const dead = { staticDir: WWW, haUrl: 'http://127.0.0.1:9', haToken: 'tok' };
+  const sleeps = [];
+  const sleep = async (ms) => { sleeps.push(ms); };
+
+  // Enabling while HA is down for good: files copied, three retries, then the YAML hint.
+  const on = await syncLovelaceCardsWithRetry({ config: { ...dead, lovelaceCards: { enabled: true, haConfigDir } }, logger: quiet, delaysMs: [1, 2, 3], sleep });
+  assert.equal(on.status, 'copied_only');
+  assert.deepEqual(sleeps, [1, 2, 3]);
+
+  // Disabling while HA is down for good: nothing is deleted, so a later start can finish cleanly.
+  sleeps.length = 0;
+  const off = await syncLovelaceCardsWithRetry({ config: { ...dead, lovelaceCards: { enabled: false, haConfigDir } }, logger: quiet, delaysMs: [1, 2], sleep });
+  assert.equal(off.status, 'error');
+  assert.deepEqual(sleeps, [1, 2]);
+  assert.ok(existsSync(join(haConfigDir, 'www', 'showtime', '.managed-by-showtime')));
+  assert.ok(existsSync(join(haConfigDir, 'www', 'showtime', 'coming-soon-card.js')));
+
+  // HA comes up between attempts: the retry registers the resources.
+  const { state, haUrl } = await fakeHa(t);
+  const cfg = { staticDir: WWW, haUrl: 'http://127.0.0.1:9', haToken: 'tok', lovelaceCards: { enabled: true, haConfigDir } };
+  const late = await syncLovelaceCardsWithRetry({ config: cfg, logger: quiet, delaysMs: [1, 1], sleep: async () => { cfg.haUrl = haUrl; } });
+  assert.equal(late.status, 'ok');
+  assert.equal(state.resources.length, 2);
 });
 
 test('config: lovelace cards are off by default; add-on mode mounts HA config at /homeassistant', () => {
