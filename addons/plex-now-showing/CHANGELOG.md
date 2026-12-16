@@ -27,6 +27,12 @@ until you pick a new display mode.
 - **Badges on rotation posters.** A green badge says when ("Added yesterday",
   "In 5 days · 21 Dec") and a blue badge says how ("Digital", "Blu-ray",
   "In cinemas", "New episode").
+- **Bundled dashboard cards** (`lovelace_cards`, off by default). The add-on
+  ships Coming Soon Card 1.3.1 and Recently Added Media Card 2.1.7. When
+  switched on it copies them to `config/www/showtime/` and registers them as
+  dashboard resources, so they work without HACS. A card already installed
+  from HACS is left alone, and switching the option off removes the copies.
+  The files are also served at `/cards/<card>.js`.
 - New endpoints `GET /api/recently-added` and `GET /api/showtime`, and a
   `/showtime` alias for the kiosk page. `/now_showing.html` still works.
 - The next poster is preloaded, so rotation crossfades do not wait on the
@@ -34,6 +40,12 @@ until you pick a new display mode.
 
 ### Changed
 - The add-on, sidebar panel and setup screen are now named Showtime.
+- The add-on now maps the Home Assistant config folder read-write, for the
+  bundled dashboard cards. Home Assistant shows this as a permission change
+  on update. With `lovelace_cards` off nothing in that folder is read or
+  written.
+- The marquee bulbs now chase as a clean one-on, one-off alternation around
+  the frame.
 - Coming Soon items report whether the date is a digital, physical or cinema
   release (`releaseKind`).
 - Saving the setup overlay refreshes the Coming Soon and Recently Added feeds

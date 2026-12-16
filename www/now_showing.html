@@ -700,10 +700,9 @@
 
     /* CSS-driven bulb chase (#16) — replaces the old setInterval approach.
      * Each bulb's delay is set by JS via style="animation-delay: …ms".
-     * The animation toggles the 'off' class in three phases (on → off → off)
-     * to keep the original 3-step chase look without JS timers. */
+     * Alternating 1-on / 1-off chase stepping cleanly around the perimeter. */
     @keyframes bulb-chase {
-      0%, 30% { background: radial-gradient(circle at 40% 35%,
+      0% { background: radial-gradient(circle at 40% 35%,
           color-mix(in srgb, var(--bulb-on) 70%, #fff 30%),
           var(--bulb-on) 40%,
           var(--accent-mid) 100%);
@@ -711,7 +710,7 @@
           0 0 16px 6px color-mix(in srgb, var(--accent-glow) 70%, transparent),
           0 0 32px 12px color-mix(in srgb, var(--accent-glow) 30%, transparent),
           0 0 4px 2px color-mix(in srgb, var(--bulb-on) 90%, transparent); }
-      33%, 95% { background: radial-gradient(circle at 40% 35%, #887744, var(--bulb-off) 60%);
+      50% { background: radial-gradient(circle at 40% 35%, #887744, var(--bulb-off) 60%);
         box-shadow: 0 0 4px 2px rgba(102, 85, 34, 0.4); }
       100% { background: radial-gradient(circle at 40% 35%,
           color-mix(in srgb, var(--bulb-on) 70%, #fff 30%),
@@ -724,7 +723,7 @@
     }
 
     .bulb.chase-anim {
-      animation: bulb-chase 1.5s ease-in-out infinite;
+      animation: bulb-chase 1.2s steps(1, end) infinite;
     }
 
     /* ===== CONNECTION STATUS INDICATOR (#15) ===== */
@@ -4110,7 +4109,7 @@
         const el = document.createElement('span');
         el.style.left = `${pos.x}px`;
         el.style.top = `${pos.y}px`;
-        el.classList.toggle('off', idx % 3 !== 0);
+        el.classList.toggle('off', idx % 2 !== 0);
         bulbs.appendChild(el);
       });
     }
@@ -5067,7 +5066,7 @@
       const pad = 4;
       const bulbR = bulbSize / 2;
 
-      // Top edge
+      // Top edge (left -> right)
       const topY = pad - bulbR + 2;
       const topCount = Math.floor((w - 2 * pad) / spacing);
       const topStartX = pad + ((w - 2 * pad) - (topCount - 1) * spacing) / 2;
@@ -5075,27 +5074,27 @@
         bulbs.push({ x: topStartX + i * spacing - bulbR, y: topY });
       }
 
-      // Bottom edge
-      const botY = h - pad - bulbR - 2;
-      for (let i = 0; i < topCount; i++) {
-        bulbs.push({ x: topStartX + i * spacing - bulbR, y: botY });
-      }
-
-      // Left edge
-      const leftX = pad - bulbR + 2;
+      // Right edge (top -> bottom)
+      const rightX = w - pad - bulbR - 2;
       const sideCount = Math.floor((h - 2 * pad) / spacing);
       const sideStartY = pad + ((h - 2 * pad) - (sideCount - 1) * spacing) / 2;
-      for (let i = 0; i < sideCount; i++) {
-        bulbs.push({ x: leftX, y: sideStartY + i * spacing - bulbR });
-      }
-
-      // Right edge
-      const rightX = w - pad - bulbR - 2;
       for (let i = 0; i < sideCount; i++) {
         bulbs.push({ x: rightX, y: sideStartY + i * spacing - bulbR });
       }
 
-      // Bottom of marquee banner
+      // Bottom edge (right -> left)
+      const botY = h - pad - bulbR - 2;
+      for (let i = topCount - 1; i >= 0; i--) {
+        bulbs.push({ x: topStartX + i * spacing - bulbR, y: botY });
+      }
+
+      // Left edge (bottom -> top)
+      const leftX = pad - bulbR + 2;
+      for (let i = sideCount - 1; i >= 0; i--) {
+        bulbs.push({ x: leftX, y: sideStartY + i * spacing - bulbR });
+      }
+
+      // Bottom of marquee banner (left -> right)
       const marqueeRect = marquee.getBoundingClientRect();
       const marqueeBottomY = marqueeRect.bottom - bulbR;
       for (let i = 0; i < topCount; i++) {
@@ -5109,8 +5108,8 @@
         el.style.left = b.x + 'px';
         el.style.top = b.y + 'px';
         el.dataset.index = idx;
-        // Stagger animation-delay so bulbs form a moving chase pattern
-        el.style.animationDelay = `${idx * 60}ms`;
+        // Strict 1-on / 1-off alternating chase around the perimeter (1.2s cycle = 600ms per step)
+        el.style.animationDelay = `${-(idx % 2) * 600}ms`;
         bulbsOuterContainer.appendChild(el);
       });
     }

@@ -31,6 +31,7 @@ import { comingSoonRoute } from './routes/comingSoon.js';
 import { showtimeRoute } from './routes/showtime.js';
 import { setupRoute } from './routes/setup.js';
 import { createOverlayStore, applyOverlay } from './overlayStore.js';
+import { syncLovelaceCards } from './lovelaceCards.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
@@ -118,6 +119,14 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
   // existing kiosk URLs and Fully Kiosk switcher targets keep working).
   app.get(['/showtime', '/showtime.html'], (_req, res) => {
     res.sendFile('now_showing.html', { root: config.staticDir, maxAge: '5m' });
+  });
+
+  // Bundled Lovelace cards. Dashboards import them as ES modules, possibly
+  // from another origin (http://<ha>:8123 loading http://<ha>:8099/cards/...),
+  // which needs CORS. They are public MIT files, so any origin is fine.
+  app.use('/cards', (_req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    next();
   });
 
   // Static HTML last so /api/* wins on overlap.
@@ -224,5 +233,8 @@ if (isDirectRun) {
 
   app.listen(config.port, () => {
     console.log(`plex-now-showing-server v${pkg.version} listening on :${config.port} (mode=${config.mode}, backend=${config.backend})`);
+    // Install or remove the bundled dashboard cards. Never blocks or fails
+    // the kiosk: syncLovelaceCards() logs and swallows its own errors.
+    void syncLovelaceCards({ config });
   });
 }

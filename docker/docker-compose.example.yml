@@ -62,6 +62,8 @@ services:
       RECENTLY_ADDED_SOURCE: "${RECENTLY_ADDED_SOURCE:-auto}"
       RECENTLY_ADDED_MAX_AGE_DAYS: "${RECENTLY_ADDED_MAX_AGE_DAYS:-30}"
 
+      # The bundled Lovelace cards are always served at /cards/<card>.js.
+
       # ---- Display / behaviour ----
       LANDSCAPE: "${LANDSCAPE:-false}"
       THEME: "${THEME:-classic-gold}"

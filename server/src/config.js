@@ -106,6 +106,13 @@ export function loadConfig(env = process.env) {
       // Only titles that arrived within this many days are shown.
       maxAgeDays: parseIntClamped(env.RECENTLY_ADDED_MAX_AGE_DAYS, 30, 1, 365),
     },
+    // Bundled Lovelace cards (3.0). Always served at /cards/; when enabled
+    // they are also copied into HA's config/www and registered as dashboard
+    // resources. HA_CONFIG_DIR is where the add-on mounts HA's config.
+    lovelaceCards: {
+      enabled: parseBool(env.LOVELACE_CARDS, false),
+      haConfigDir: env.HA_CONFIG_DIR || (mode === 'addon' ? '/homeassistant' : ''),
+    },
     // Fully Kiosk auto-switcher (#48). Disabled by default; users who prefer
     // the HA Blueprint (#47) can leave it off and vice versa.
     switcherEnabled: parseBool(env.SWITCHER_ENABLED, false),

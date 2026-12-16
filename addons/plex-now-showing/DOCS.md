@@ -55,6 +55,7 @@ probe of `/api`) and switches to `/api/state`. Plex-only metadata calls use
 | `recently_added_movies_count` | `5` | Number of recently added movies to include. |
 | `recently_added_shows_count` | `5` | Number of recently added shows to include. |
 | `recently_added_max_age_days` | `30` | Only titles that arrived within this many days are shown. |
+| `lovelace_cards` | `false` | Install the bundled Coming Soon Card and Recently Added Media Card for use on dashboards. See [Dashboard cards](#dashboard-cards). |
 | `tmdb_api_key` | _empty_ | Optional TMDB API key (v3 or v4). When set, fills in digital/physical/theatrical release dates Radarr's calendar is missing. Empty disables the fallback completely. |
 | `tmdb_region` | `AU` | ISO 3166-1 country code used to select region-specific release dates from TMDB. Falls back to whatever region TMDB lists first if there's no match. |
 | `tmdb_ttl_ms` | `21600000` | TMDB lookup cache TTL (ms). Default 6 h. |
@@ -245,6 +246,51 @@ Recently Added notes:
 Because one instance now covers all three, the Fully Kiosk switcher and the
 second-container setups from 2.x are no longer needed for this. They still
 work if you prefer them.
+
+### Dashboard cards
+
+The add-on bundles two Lovelace cards by the same author, so you can put
+Coming Soon and Recently Added on any dashboard without HACS:
+
+| Card | Type | Bundled version |
+|------|------|-----------------|
+| Coming Soon Card | `custom:coming-soon-card` | 1.3.1 |
+| Recently Added Media Card | `custom:recently-added-media-card` | 2.1.7 |
+
+Set `lovelace_cards: true` and restart the add-on. It then:
+
+1. Copies the two files to `config/www/showtime/`, so Home Assistant serves
+   them at `/local/showtime/<card>.js`. That URL works over HTTPS and remote
+   access.
+2. Registers them as dashboard resources (Settings → Dashboards → ⋮ →
+   Resources).
+
+Refresh the browser, then add a card by its type. Configure it as described in
+each card's own README ([Coming Soon Card](https://github.com/rusty4444/coming-soon-card),
+[Recently Added Media Card](https://github.com/rusty4444/recently-added-media-card)).
+The cards talk to Radarr, Sonarr and your media server themselves, with their
+own settings; they do not read the add-on's options.
+
+Good to know:
+
+- **Already have a card from HACS?** It is detected and left alone; the
+  bundled copy of that card is not registered, because loading a card twice
+  breaks it. Leave `lovelace_cards` off if you get both from HACS.
+- **Turning it off** removes the copied files and the resources that point at
+  them. Nothing else in `config/www` is touched.
+- **First time using `/local/`?** If `config/www` did not exist, Home
+  Assistant needs one restart before it serves `/local/`. The add-on log says
+  so when this applies.
+- **YAML-mode dashboards**: resources cannot be registered for you. Add
+  `/local/showtime/coming-soon-card.js` and
+  `/local/showtime/recently-added-media-card.js` as `module` resources.
+- **Docker / HA Container**: the files are served at
+  `http://<host>:8099/cards/<card>.js`. Copy them into your own `config/www`
+  or add that URL as a resource (plain HTTP only works if Home Assistant is
+  also opened over HTTP).
+
+This is why the add-on now asks for write access to the Home Assistant config
+folder. With `lovelace_cards` off it does not read or write anything there.
 
 ### Fully Kiosk auto-switcher (#48)
 

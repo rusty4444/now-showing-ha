@@ -18,6 +18,12 @@ Showtime was called Now Showing before 3.0. Existing installs update in place.
 - **Badges** — rotation posters carry a green "when" badge ("Added yesterday",
   "In 5 days · 21 Dec") and a blue "how" badge ("Digital", "Blu-ray",
   "In cinemas", "New episode").
+- **Dashboard cards included** — switch on `lovelace_cards` and the add-on
+  installs the Coming Soon Card and Recently Added Media Card for your
+  dashboards, no HACS needed. This is why the update asks for access to the
+  Home Assistant config folder.
+- **Cleaner bulb chase** — the marquee bulbs alternate one on, one off around
+  the frame.
 - **Nothing changes until you opt in** — the slug, image, kiosk URL and your
   saved settings are untouched, and the default mode is still `now_showing`.
 
@@ -220,6 +226,7 @@ This add-on wraps the unified Node 20 server (`../../server/`) and serves:
 - `/api/coming-soon` - Radarr/Sonarr upcoming-release payload
 - `/api/recently-added` - newest library arrivals (Radarr/Sonarr history or Plex)
 - `/api/showtime` - Recently Added and Coming Soon mixed into one rotation
+- `/cards/` - the bundled Lovelace cards
 - `/healthz` - liveness probe
 
 Supervisor injects `SUPERVISOR_TOKEN`, so the add-on talks to Home Assistant

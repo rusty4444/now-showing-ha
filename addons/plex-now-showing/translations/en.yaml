@@ -62,6 +62,13 @@ configuration:
   coming_soon_title:
     name: Coming Soon title
     description: Marquee text shown over Coming Soon posters.
+  lovelace_cards:
+    name: Install dashboard cards
+    description: >-
+      Copies the bundled Coming Soon Card and Recently Added Media Card to
+      config/www/showtime/ and registers them as dashboard resources, so you
+      can add them to any dashboard without HACS. A card you already have from
+      HACS is left alone. Turning this off removes the copies again.
   recently_added_title:
     name: Recently Added title
     description: Marquee text shown over Recently Added posters.

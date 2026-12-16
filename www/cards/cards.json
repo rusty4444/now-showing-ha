@@ -1,0 +1,20 @@
+{
+  "cards": [
+    {
+      "file": "coming-soon-card.js",
+      "type": "custom:coming-soon-card",
+      "name": "Coming Soon Card",
+      "version": "1.3.1",
+      "sha256": "7566bfa585feb192b89254696fb0bb1d41bbf23a99626850714389c621a76295",
+      "source": "https://github.com/rusty4444/coming-soon-card"
+    },
+    {
+      "file": "recently-added-media-card.js",
+      "type": "custom:recently-added-media-card",
+      "name": "Recently Added Media Card",
+      "version": "2.1.7",
+      "sha256": "b8a420a2d98b9de71763133dbee2a0260e59598e9f1dc9509df00cce58ce0477",
+      "source": "https://github.com/rusty4444/recently-added-media-card"
+    }
+  ]
+}

@@ -23,6 +23,8 @@ export HA_TOKEN="${SUPERVISOR_TOKEN}"
 export_opt() {
   local _val
   _val="$(bashio::config "$2")"
+  # bashio prints the literal string "null" for an option that is not set.
+  if [[ "${_val}" == "null" ]]; then _val=""; fi
   export "$1=${_val}"
 }
 
@@ -63,6 +65,10 @@ export_opt RECENTLY_ADDED_SOURCE       recently_added_source
 export_opt RECENTLY_ADDED_MOVIES_COUNT recently_added_movies_count
 export_opt RECENTLY_ADDED_SHOWS_COUNT  recently_added_shows_count
 export_opt RECENTLY_ADDED_MAX_AGE_DAYS recently_added_max_age_days
+# Bundled dashboard cards (3.0). HA's config folder is mounted at
+# /homeassistant (see `map:` in config.yaml).
+export_opt LOVELACE_CARDS              lovelace_cards
+export HA_CONFIG_DIR="/homeassistant"
 # TMDB enrichment (#91). All optional; an empty TMDB_API_KEY disables the
 # fallback path completely (no API calls, no warnings).
 export_opt TMDB_API_KEY            tmdb_api_key
@@ -130,6 +136,7 @@ bashio::log.info "Coming Soon title:        ${COMING_SOON_TITLE:-Coming Soon}"
 bashio::log.info "Radarr configured:        $([[ -n "${RADARR_URL}" && -n "${RADARR_API_KEY}" ]] && echo yes || echo no)"
 bashio::log.info "Sonarr configured:        $([[ -n "${SONARR_URL}" && -n "${SONARR_API_KEY}" ]] && echo yes || echo no)"
 bashio::log.info "Recently Added:           source=${RECENTLY_ADDED_SOURCE:-auto}, within ${RECENTLY_ADDED_MAX_AGE_DAYS:-30} days"
+bashio::log.info "Bundled dashboard cards:  ${LOVELACE_CARDS:-false}"
 bashio::log.info "TMDB enrichment:          $([[ -n "${TMDB_API_KEY}" ]] && echo "yes (region=${TMDB_REGION:-AU})" || echo no)"
 bashio::log.info "Proxy secret:             $([[ -n "${PROXY_SECRET}" ]] && echo set || echo unset)"
 bashio::log.info "Allowed origins:          ${ALLOWED_ORIGINS:-<any (ingress-only)>}"
