@@ -3,7 +3,7 @@
 All notable changes to the Showtime add-on (formerly Now Showing) will be
 documented here. The project follows [Semantic Versioning](https://semver.org/).
 
-## 3.0.0 - 2026-12-17
+## 3.0.0 - 2026-12-16
 
 Now Showing is now **Showtime**: Now Showing, Recently Added and Coming Soon in
 one add-on (#134). The add-on slug, image name and kiosk URL are unchanged, so
