@@ -4,6 +4,21 @@
 import { Router } from 'express';
 import { fetchComingSoonItems, hasComingSoonSource } from '../comingSoon.js';
 
+// Shared by /api/coming-soon and the mixed /api/showtime feed so both hit the
+// same cache entry.
+export async function loadComingSoonPayload({ cache, tmdbCache = null, config, fetchImpl = globalThis.fetch }) {
+  return cache.load('coming-soon', async () => {
+    const items = await fetchComingSoonItems({ config, fetchImpl, tmdbCache });
+    return {
+      title: config.comingSoon?.title || 'Coming Soon',
+      imageType: config.comingSoon?.imageType || 'poster',
+      cycleInterval: config.comingSoon?.cycleInterval || 8,
+      items,
+      generatedAt: new Date().toISOString(),
+    };
+  });
+}
+
 export function comingSoonRoute({ cache, tmdbCache = null, config, fetchImpl = globalThis.fetch }) {
   const r = Router();
 
@@ -13,18 +28,7 @@ export function comingSoonRoute({ cache, tmdbCache = null, config, fetchImpl = g
     }
 
     try {
-      let payload = cache.get('coming-soon');
-      if (payload === undefined) {
-        const items = await fetchComingSoonItems({ config, fetchImpl, tmdbCache });
-        payload = {
-          title: config.comingSoon?.title || 'Coming Soon',
-          imageType: config.comingSoon?.imageType || 'poster',
-          cycleInterval: config.comingSoon?.cycleInterval || 8,
-          items,
-          generatedAt: new Date().toISOString(),
-        };
-        cache.set('coming-soon', payload);
-      }
+      const payload = await loadComingSoonPayload({ cache, tmdbCache, config, fetchImpl });
       res.set('Cache-Control', 'no-store');
       res.json(payload);
     } catch (err) {

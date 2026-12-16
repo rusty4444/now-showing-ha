@@ -12,6 +12,7 @@
 // "managed by add-on" read-only view.
 
 import { Router } from 'express';
+import { hasRecentlyAddedSource } from '../recentlyAdded.js';
 
 export function configRoute({ config }) {
   const r = Router();
@@ -74,6 +75,14 @@ export function configRoute({ config }) {
           apiKeySet: !!config.comingSoon?.tmdb?.apiKey,
           region: config.comingSoon?.tmdb?.region || 'AU',
         },
+      },
+      recentlyAdded: {
+        title: config.recentlyAdded?.title || 'Recently Added',
+        source: config.recentlyAdded?.source || 'auto',
+        enabled: hasRecentlyAddedSource(config),
+        moviesCount: config.recentlyAdded?.moviesCount ?? 5,
+        showsCount: config.recentlyAdded?.showsCount ?? 5,
+        maxAgeDays: config.recentlyAdded?.maxAgeDays ?? 30,
       },
       visual: {
         progressBar: !!config.visual?.progressBar,

@@ -1,7 +1,78 @@
 # Changelog
 
-All notable changes to the Now Showing add-on will be documented here.
-The project follows [Semantic Versioning](https://semver.org/).
+All notable changes to the Showtime add-on (formerly Now Showing) will be
+documented here. The project follows [Semantic Versioning](https://semver.org/).
+
+## 3.0.0 - 2026-12-16
+
+Now Showing is now **Showtime**: Now Showing, Recently Added and Coming Soon in
+one add-on (#134). The add-on slug, image name and kiosk URL are unchanged, so
+2.x installs update in place and keep their settings. Nothing changes on screen
+until you pick a new display mode.
+
+### Added
+- **Showtime display mode** (`display_mode: showtime`). Shows Now Showing while
+  something is playing. The rest of the time it rotates Recently Added and
+  Coming Soon posters, and the marquee changes to match the poster. Playback
+  takes over within a second and the rotation resumes when it stops. With no
+  Radarr, Sonarr or Plex details it behaves exactly like `now_showing`.
+- **Recently Added** (`display_mode: recently_added`, and half of Showtime).
+  The newest movies and shows in your library, from Radarr/Sonarr import
+  history (the same details Coming Soon uses) or from Plex. Shows alternate
+  with movies, each show appears once with its own poster, and several new
+  episodes collapse into "3 new episodes". New options:
+  `recently_added_title`, `recently_added_source`,
+  `recently_added_movies_count`, `recently_added_shows_count`,
+  `recently_added_max_age_days`.
+- **Badges on rotation posters.** A green badge says when ("Added yesterday",
+  "In 5 days · 21 Dec") and a blue badge says how ("Digital", "Blu-ray",
+  "In cinemas", "New episode").
+- **Bundled dashboard cards** (`lovelace_cards`, off by default). The add-on
+  ships Coming Soon Card 1.3.1 and Recently Added Media Card 2.1.7. When
+  switched on it copies them to `config/www/showtime/` and registers them as
+  dashboard resources, so they work without HACS. A card already installed
+  from HACS is left alone, and switching the option off removes the copies.
+  The files are also served at `/cards/<card>.js`.
+- New endpoints `GET /api/recently-added` and `GET /api/showtime`, and a
+  `/showtime` alias for the kiosk page. `/now_showing.html` still works.
+- The next poster is preloaded, so rotation crossfades do not wait on the
+  network.
+
+### Changed
+- The add-on, sidebar panel and setup screen are now named Showtime.
+- The add-on now maps the Home Assistant config folder read-write, for the
+  bundled dashboard cards. Home Assistant shows this as a permission change
+  on update. With `lovelace_cards` off nothing in that folder is read or
+  written.
+- The marquee bulbs now chase as a clean one-on, one-off alternation around
+  the frame.
+- Coming Soon items report whether the date is a digital, physical or cinema
+  release (`releaseKind`).
+- Saving the setup overlay refreshes the Coming Soon and Recently Added feeds
+  straight away instead of after the cache expires (up to 15 minutes before).
+- A long marquee title now shrinks to fit instead of overflowing.
+- If Radarr or Sonarr is briefly unreachable the kiosk keeps rotating the
+  posters it already has.
+
+### Security
+- **Radarr and Sonarr API keys are no longer sent to the kiosk browser.** Up
+  to 2.x, the Coming Soon feed (`/api/coming-soon`) included fallback artwork
+  URLs with `?apikey=` in them, so anyone who could open the kiosk port could
+  read both keys. Fallback artwork now goes through a server-side proxy
+  (`/api/arr-art`). If your port 8099 was reachable by people you would not
+  give those keys to, regenerate them in Radarr and Sonarr (Settings →
+  General) after updating. This affected add-on and Docker installs with
+  Radarr or Sonarr configured.
+- Text from Radarr, Sonarr, Plex and Home Assistant shown in the info panel
+  (content rating, media details) is now always inserted as text, never as
+  markup.
+
+### Fixed
+- In Showtime and Now Showing modes, a stale answer arriving after playback
+  stopped could put the finished title back on screen until the next update.
+- In `coming_soon` mode a playback start or stop pushed from Home Assistant
+  could replace the Coming Soon poster with the playing title, or blank it,
+  until the next rotation tick.
 
 ## 2.3.13 - 2026-12-15
 

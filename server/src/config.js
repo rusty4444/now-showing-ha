@@ -14,6 +14,13 @@
 
 import { normaliseBackend } from './backends.js';
 
+// now_showing     live playback only (idle screen when nothing is playing)
+// coming_soon     upcoming Radarr/Sonarr releases only
+// recently_added  newest library arrivals only
+// showtime        all three: Now Showing while something plays, otherwise a
+//                 Recently Added + Coming Soon rotation (#134)
+export const DISPLAY_MODES = ['now_showing', 'coming_soon', 'recently_added', 'showtime'];
+
 export function loadConfig(env = process.env) {
   const supervisorToken = env.SUPERVISOR_TOKEN || '';
   const mode = supervisorToken ? 'addon' : 'standalone';
@@ -24,7 +31,7 @@ export function loadConfig(env = process.env) {
   const haToken = mode === 'addon' ? supervisorToken : (env.HA_TOKEN || '');
   const backend = normaliseBackend(env.BACKEND || env.MEDIA_SERVER || env.SERVER_TYPE, 'plex');
   const displayMode = parseEnum(env.DISPLAY_MODE || env.DISPLAY_MODE_DEFAULT,
-    ['now_showing', 'coming_soon'], 'now_showing');
+    DISPLAY_MODES, 'now_showing');
 
   const config = {
     mode,
@@ -88,6 +95,23 @@ export function loadConfig(env = process.env) {
         // tokens are JWTs (contain two dots and start with "eyJ"); anything
         // else is treated as a v3 key.
       },
+    },
+    // Recently Added (3.0, #134). Radarr/Sonarr credentials are shared with
+    // Coming Soon; `source` picks Radarr/Sonarr import history or Plex.
+    recentlyAdded: {
+      title: env.RECENTLY_ADDED_TITLE || 'Recently Added',
+      source: parseEnum(env.RECENTLY_ADDED_SOURCE, ['auto', 'arr', 'plex'], 'auto'),
+      moviesCount: parseIntClamped(env.RECENTLY_ADDED_MOVIES_COUNT, 5, 0, 50),
+      showsCount: parseIntClamped(env.RECENTLY_ADDED_SHOWS_COUNT, 5, 0, 50),
+      // Only titles that arrived within this many days are shown.
+      maxAgeDays: parseIntClamped(env.RECENTLY_ADDED_MAX_AGE_DAYS, 30, 1, 365),
+    },
+    // Bundled Lovelace cards (3.0). Always served at /cards/; when enabled
+    // they are also copied into HA's config/www and registered as dashboard
+    // resources. HA_CONFIG_DIR is where the add-on mounts HA's config.
+    lovelaceCards: {
+      enabled: parseBool(env.LOVELACE_CARDS, false),
+      haConfigDir: env.HA_CONFIG_DIR || (mode === 'addon' ? '/homeassistant' : ''),
     },
     // Fully Kiosk auto-switcher (#48). Disabled by default; users who prefer
     // the HA Blueprint (#47) can leave it off and vice versa.
@@ -266,6 +290,16 @@ export function validate(c) {
       || (c.comingSoon.sonarrUrl && c.comingSoon.sonarrApiKey));
     if (!hasSource) errors.push('at least one Coming Soon source is required when DISPLAY_MODE=coming_soon');
   }
+  if (c.displayMode === 'recently_added') {
+    const arr = !!((c.comingSoon.radarrUrl && c.comingSoon.radarrApiKey)
+      || (c.comingSoon.sonarrUrl && c.comingSoon.sonarrApiKey));
+    const plex = !!(c.plexUrl && c.plexToken);
+    const src = c.recentlyAdded?.source || 'auto';
+    const ok = src === 'arr' ? arr : src === 'plex' ? plex : (arr || plex);
+    if (!ok) errors.push('a Recently Added source (Radarr/Sonarr or Plex) is required when DISPLAY_MODE=recently_added');
+  }
+  // DISPLAY_MODE=showtime needs no source: with none configured it behaves
+  // exactly like now_showing.
   if (c.switcherEnabled && !c.fullyKiosksRaw) {
     errors.push('FULLY_KIOSKS is required when SWITCHER_ENABLED is true');
   }

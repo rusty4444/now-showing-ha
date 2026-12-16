@@ -1,4 +1,4 @@
-# Contributing to Now Showing
+# Contributing to Showtime (formerly Now Showing)
 
 Thanks for considering contributing! This project is a Home Assistant add-on + standalone server for cinema-style now-playing displays.
 

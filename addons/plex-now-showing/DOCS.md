@@ -1,4 +1,7 @@
-# Now Showing - Add-on Documentation
+# Showtime - Add-on Documentation
+
+Showtime was called Now Showing before 3.0. The add-on slug, image and kiosk
+URL are unchanged.
 
 ## How it runs
 
@@ -13,7 +16,8 @@ probe of `/api`) and switches to `/api/state`. Plex-only metadata calls use
 ## How to open the kiosk
 
 - **Inside HA frontend** → click **Open Web UI** on the add-on page (Ingress).
-- **On a standalone tablet / Fully Kiosk** → `http://<ha-ip>:8099/now_showing.html`.
+- **On a standalone tablet / Fully Kiosk** → `http://<ha-ip>:8099/now_showing.html`
+  (`http://<ha-ip>:8099/showtime` is the same page).
   The `8099/tcp` port mapping is on by default; leave it empty in **Network**
   if you only ever want Ingress.
 
@@ -21,7 +25,7 @@ probe of `/api`) and switches to `/api/state`. Plex-only metadata calls use
 
 | Option | Default | Purpose |
 |--------|---------|---------|
-| `display_mode` | `now_showing` | `now_showing` for live playback, `coming_soon` for a Radarr/Sonarr upcoming-release screensaver. |
+| `display_mode` | `now_showing` | `showtime` shows Now Showing while something plays and rotates Recently Added and Coming Soon posters the rest of the time. `now_showing`, `recently_added` and `coming_soon` each show one of the three on its own. See [Showtime mode](#showtime-mode). |
 | `backend` | `plex` | Media backend to watch: `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, or `kaleidescape`. Use `streaming` for Roku, Google TV, Android TV, Apple TV, or any `media_player` exposing `app_name`. |
 | `player` | _empty_ | Optional exact `media_player` entity id. Leave empty to auto-detect active players for `backend`. |
 | `plex_url` | _empty_ | e.g. `https://plex.example.com:32400`. Needed for the info panel. |
@@ -34,7 +38,7 @@ probe of `/api`) and switches to `/api/state`. Plex-only metadata calls use
 | `state_ttl_ms` | `3000` | Server-side cache for `/api/state`. Smooths multi-tablet polls. |
 | `media_info_ttl_ms` | `600000` | Server-side cache for `/api/media-info/:ratingKey`. |
 | `coming_soon_ttl_ms` | `900000` | Server-side cache for `/api/coming-soon`. |
-| `coming_soon_title` | `Coming Soon` | Marquee text in Coming Soon mode. |
+| `coming_soon_title` | `Coming Soon` | Marquee text over Coming Soon posters. |
 | `radarr_url` | _empty_ | Optional Radarr URL for upcoming movies. |
 | `radarr_api_key` | _empty_ | Required with `radarr_url`. |
 | `sonarr_url` | _empty_ | Optional Sonarr URL for upcoming episodes. |
@@ -46,6 +50,12 @@ probe of `/api`) and switches to `/api/state`. Plex-only metadata calls use
 | `coming_soon_lookahead_days` | `90` | Forward window (days) for upcoming releases. Radarr eligibility accepts `digitalRelease`, `physicalRelease`, or `inCinemas`. The displayed footer date prefers the earliest qualifying home-release date; cinema-only items are labelled `In cinemas: <date>` so the footer is not mistaken for home availability. |
 | `coming_soon_image_type` | `poster` | `poster` or `fanart`. |
 | `coming_soon_include_cinema_releases` | `true` | Whether cinema/theatrical releases are included in Coming Soon. Default `true` preserves the existing fallback behaviour: Radarr `inCinemas` and TMDB theatrical types act as eligibility/display fallbacks, and cinema-only entries appear with an `In cinemas: <date>` label. Set to `false` to suppress those entries entirely; digital and physical home releases keep showing. Monitored / `hasFile` / look-ahead filtering is unaffected. Editable from the in-app setup overlay (#100). |
+| `recently_added_title` | `Recently Added` | Marquee text over Recently Added posters. |
+| `recently_added_source` | `auto` | `auto` uses Radarr/Sonarr import history when either is configured, otherwise Plex (`plex_url` + `plex_token`). `arr` or `plex` forces one. |
+| `recently_added_movies_count` | `5` | Number of recently added movies to include. |
+| `recently_added_shows_count` | `5` | Number of recently added shows to include. |
+| `recently_added_max_age_days` | `30` | Only titles that arrived within this many days are shown. |
+| `lovelace_cards` | `false` | Install the bundled Coming Soon Card and Recently Added Media Card for use on dashboards. See [Dashboard cards](#dashboard-cards). |
 | `tmdb_api_key` | _empty_ | Optional TMDB API key (v3 or v4). When set, fills in digital/physical/theatrical release dates Radarr's calendar is missing. Empty disables the fallback completely. |
 | `tmdb_region` | `AU` | ISO 3166-1 country code used to select region-specific release dates from TMDB. Falls back to whatever region TMDB lists first if there's no match. |
 | `tmdb_ttl_ms` | `21600000` | TMDB lookup cache TTL (ms). Default 6 h. |
@@ -196,28 +206,91 @@ Notes:
   network failures are logged and silently ignored — Coming Soon never
   breaks because TMDB is unreachable.
 
-### Using Now Showing and Coming Soon together
+### Showtime mode
 
-One add-on/server instance has one global `display_mode`, so it cannot serve
-Now Showing and Coming Soon at the same time by itself. Use two display URLs:
+Set `display_mode: showtime` (or pick **Showtime (all three)** in the setup
+overlay) and one kiosk URL does everything:
 
-- Keep the add-on on `display_mode: now_showing`, then use a frontend-only
-  `/local/now_showing.html#displayMode=coming_soon...` URL for a Coming Soon
-  screensaver tablet.
-- Or run a second Docker container on another port, for example `8100`, with
-  `DISPLAY_MODE=coming_soon` plus Radarr/Sonarr options.
-- Or use two frontend-only browser profiles/tablets with different setup or
-  hash values.
+- **Something is playing**: the marquee reads NOW SHOWING with the poster of
+  what is on, exactly as before. Playback takes over within about a second.
+- **Nothing is playing**: the kiosk rotates posters every
+  `coming_soon_cycle_interval` seconds, alternating a Recently Added title
+  with a Coming Soon title. The marquee changes to match each poster.
 
-Fully Kiosk works well with this split:
+Each rotation poster carries two badges: green for when ("Added yesterday",
+"In 5 days · 21 Dec") and blue for how ("Digital", "Blu-ray", "In cinemas",
+"New episode").
 
-```text
-playing_url: http://<ha-ip>:8099/now_showing.html
-stopped_url: http://<ha-ip>:8100/now_showing.html
-```
+What it needs:
 
-You can also put the Coming Soon URL in Fully Kiosk's screensaver/start URL
-and keep Now Showing as the playback automation target.
+| Section | Source | Options |
+|---------|--------|---------|
+| Now Showing | Home Assistant media players | `backend`, `player` |
+| Recently Added | Radarr/Sonarr import history, or Plex | `radarr_*` / `sonarr_*`, or `plex_url` + `plex_token` |
+| Coming Soon | Radarr/Sonarr calendars | `radarr_*` / `sonarr_*` |
+
+Sections without a source are left out. With no sources at all, Showtime
+behaves exactly like `now_showing`. If one service is down, the other section
+keeps rotating.
+
+Recently Added notes:
+
+- Radarr/Sonarr history lists what was imported, so it works with any media
+  server (Plex, Jellyfin, Emby, Kodi).
+- A show appears once, with the show's poster. One new episode is listed as
+  `S02E03 / Title`; several are listed as "3 new episodes".
+- Shows and movies alternate, shows first.
+- Jellyfin, Emby and Kodi libraries are not queried directly; use
+  Radarr/Sonarr for those.
+
+Because one instance now covers all three, the Fully Kiosk switcher and the
+second-container setups from 2.x are no longer needed for this. They still
+work if you prefer them.
+
+### Dashboard cards
+
+The add-on bundles two Lovelace cards by the same author, so you can put
+Coming Soon and Recently Added on any dashboard without HACS:
+
+| Card | Type | Bundled version |
+|------|------|-----------------|
+| Coming Soon Card | `custom:coming-soon-card` | 1.3.1 |
+| Recently Added Media Card | `custom:recently-added-media-card` | 2.1.7 |
+
+Set `lovelace_cards: true` and restart the add-on. It then:
+
+1. Copies the two files to `config/www/showtime/`, so Home Assistant serves
+   them at `/local/showtime/<card>.js`. That URL works over HTTPS and remote
+   access.
+2. Registers them as dashboard resources (Settings → Dashboards → ⋮ →
+   Resources).
+
+Refresh the browser, then add a card by its type. Configure it as described in
+each card's own README ([Coming Soon Card](https://github.com/rusty4444/coming-soon-card),
+[Recently Added Media Card](https://github.com/rusty4444/recently-added-media-card)).
+The cards talk to Radarr, Sonarr and your media server themselves, with their
+own settings; they do not read the add-on's options.
+
+Good to know:
+
+- **Already have a card from HACS?** It is detected and left alone; the
+  bundled copy of that card is not registered, because loading a card twice
+  breaks it. Leave `lovelace_cards` off if you get both from HACS.
+- **Turning it off** removes the copied files and the resources that point at
+  them. Nothing else in `config/www` is touched.
+- **First time using `/local/`?** If `config/www` did not exist, Home
+  Assistant needs one restart before it serves `/local/`. The add-on log says
+  so when this applies.
+- **YAML-mode dashboards**: resources cannot be registered for you. Add
+  `/local/showtime/coming-soon-card.js` and
+  `/local/showtime/recently-added-media-card.js` as `module` resources.
+- **Docker / HA Container**: the files are served at
+  `http://<host>:8099/cards/<card>.js`. Copy them into your own `config/www`
+  or add that URL as a resource (plain HTTP only works if Home Assistant is
+  also opened over HTTP).
+
+This is why the add-on now asks for write access to the Home Assistant config
+folder. With `lovelace_cards` off it does not read or write anything there.
 
 ### Fully Kiosk auto-switcher (#48)
 

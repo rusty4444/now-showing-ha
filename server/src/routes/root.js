@@ -16,6 +16,8 @@ export function rootRoute({ config, version }) {
       endpoints: {
         state: '/api/state',
         comingSoon: '/api/coming-soon',
+        recentlyAdded: '/api/recently-added',
+        showtime: '/api/showtime',
         config: '/api/config',
         mediaInfo: '/api/media-info/:ratingKey',
         healthz: '/healthz',

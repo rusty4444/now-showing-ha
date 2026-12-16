@@ -19,6 +19,9 @@ Standalone (HACS-only) installs continue to work against the unmodified
 | GET    | `/api`                            | Version + mode + backend + endpoint listing              |
 | GET    | `/api/state`                      | Normalised now-playing payload (3 s TTL cache)          |
 | GET    | `/api/coming-soon`                | Radarr/Sonarr upcoming items for Coming Soon mode       |
+| GET    | `/api/recently-added`             | Newest library arrivals (Radarr/Sonarr history or Plex) |
+| GET    | `/api/showtime`                   | Recently Added and Coming Soon mixed into one rotation  |
+| GET    | `/api/arr-art`                    | Radarr/Sonarr cover proxy (keeps API keys server-side)  |
 | GET    | `/api/config`                     | Browser-safe runtime flags (visual toggles + non-secret summary) |
 | GET    | `/api/setup`                      | Effective setup state (incl. `*Set` booleans for secrets) |
 | POST   | `/api/setup`                      | Persist overlay-edited settings to `/data/overlay.json` |
@@ -70,7 +73,7 @@ and `/api/setup` only surface a `*Set` boolean per secret (e.g.
 | `PORT` | `8099` | Listen port |
 | `SUPERVISOR_TOKEN` | – | Set by Supervisor; switches to add-on mode |
 | `HA_URL` / `HA_TOKEN` | – | Standalone mode |
-| `DISPLAY_MODE` | `now_showing` | `now_showing` or `coming_soon` |
+| `DISPLAY_MODE` | `now_showing` | `showtime` (Now Showing while playing, otherwise a Recently Added + Coming Soon rotation), or one alone: `now_showing`, `recently_added`, `coming_soon` |
 | `BACKEND` | `plex` | Media backend to watch: `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, or `kaleidescape` |
 | `PLAYER` | – | Optional exact `media_player` entity id. Leave empty to auto-detect active players for `BACKEND` |
 | `PLEX_URL` / `PLEX_TOKEN` | – | Required together if you want `/api/media-info/:ratingKey` |
@@ -91,6 +94,11 @@ and `/api/setup` only surface a `*Set` boolean per secret (e.g.
 | `COMING_SOON_DAYS_OFFSET` | `0` | Include releases from this many days in the past |
 | `COMING_SOON_LOOKAHEAD_DAYS` | `90` | Forward window (days). Radarr matches `digitalRelease` or `physicalRelease`; widen if the rotation isn't filling up |
 | `COMING_SOON_IMAGE_TYPE` | `poster` | `poster` or `fanart` |
+| `RECENTLY_ADDED_TITLE` | `Recently Added` | Marquee text over Recently Added posters |
+| `RECENTLY_ADDED_SOURCE` | `auto` | `auto` (Radarr/Sonarr import history when configured, otherwise Plex), `arr` or `plex` |
+| `RECENTLY_ADDED_MOVIES_COUNT` | `5` | Number of recently added movies to include |
+| `RECENTLY_ADDED_SHOWS_COUNT` | `5` | Number of recently added shows to include |
+| `RECENTLY_ADDED_MAX_AGE_DAYS` | `30` | Only titles that arrived within this many days |
 | `PROXY_SECRET` | – | If set, requests to `/api/*` must carry `X-Proxy-Secret` |
 | `ALLOWED_ORIGINS` | – | Comma-separated allowlist for `Origin` on `/api/*` |
 | `SWITCHER_ENABLED` | `false` | Turn on the built-in Fully Kiosk auto-switcher (#48) |

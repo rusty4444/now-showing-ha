@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 
 import { loadConfig, validate as validateRuntime } from './config.js';
 import { createCache } from './cache.js';
+import { createFeedCache } from './feedCache.js';
 import { createHaClient } from './ha.js';
 import { createHaWsClient } from './haWs.js';
 import { createEventBroadcaster } from './routes/events.js';
@@ -28,13 +29,16 @@ import { artworkRoute } from './routes/artwork.js';
 import { plexArtRoute } from './routes/plexArt.js';
 import { nightModeRoute } from './routes/nightMode.js';
 import { comingSoonRoute } from './routes/comingSoon.js';
+import { showtimeRoute } from './routes/showtime.js';
+import { arrArtRoute } from './routes/arrArt.js';
 import { setupRoute } from './routes/setup.js';
 import { createOverlayStore, applyOverlay } from './overlayStore.js';
+import { syncLovelaceCardsWithRetry } from './lovelaceCards.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
 
-export function createApp({ config, haClient, overlayStore, baseConfig }) {
+export function createApp({ config, haClient, overlayStore, baseConfig, sectionDeadlineMs }) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -59,6 +63,7 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
       config.comingSoon = { ...(merged.comingSoon || {}) };
       config.comingSoon.tmdb = { ...((merged.comingSoon && merged.comingSoon.tmdb) || {}) };
       config.visual = { ...(merged.visual || {}) };
+      config.recentlyAdded = { ...(merged.recentlyAdded || {}) };
     }
   } catch (err) {
     console.warn(`[overlay] failed to apply persisted overlay: ${err.message}`);
@@ -90,7 +95,7 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
 
   const stateCache = createCache(config.stateTtl);
   const mediaInfoCache = createCache(config.mediaInfoTtl);
-  const comingSoonCache = createCache(config.comingSoonTtl);
+  const comingSoonCache = createFeedCache(config.comingSoonTtl);
   // Long-lived TMDB cache: typed release dates rarely change, and we want
   // them to outlive a single Coming Soon page refresh.
   const tmdbCache = createCache(config.tmdbTtl);
@@ -102,14 +107,30 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
   app.use(rootRoute({ config, version: pkg.version }));
   app.use(healthzRoute({ config, version: pkg.version }));
   app.use(configRoute({ config }));
-  app.use(setupRoute({ baseConfig: baseline, liveConfig: config, store, eventBus }));
+  app.use(setupRoute({ baseConfig: baseline, liveConfig: config, store, eventBus, feedCache: comingSoonCache }));
   app.use(stateRoute({ haClient, cache: stateCache, config }));
   app.use(mediaInfoRoute({ cache: mediaInfoCache, config }));
   app.use(artworkRoute({ config }));
   app.use(plexArtRoute({ config }));
+  app.use(arrArtRoute({ config }));
   app.use(nightModeRoute({ haClient, config }));
   app.use(comingSoonRoute({ cache: comingSoonCache, tmdbCache, config }));
+  app.use(showtimeRoute({ cache: comingSoonCache, tmdbCache, config, sectionDeadlineMs }));
   app.get('/api/events', eventBus.eventsRoute);
+
+  // Friendly alias for the kiosk page (the file keeps its historical name so
+  // existing kiosk URLs and Fully Kiosk switcher targets keep working).
+  app.get(['/showtime', '/showtime.html'], (_req, res) => {
+    res.sendFile('now_showing.html', { root: config.staticDir, maxAge: '5m' });
+  });
+
+  // Bundled Lovelace cards. Dashboards import them as ES modules, possibly
+  // from another origin (http://<ha>:8123 loading http://<ha>:8099/cards/...),
+  // which needs CORS. They are public MIT files, so any origin is fine.
+  app.use('/cards', (_req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    next();
+  });
 
   // Static HTML last so /api/* wins on overlap.
   app.use(express.static(config.staticDir, {
@@ -143,6 +164,7 @@ if (isDirectRun) {
   envConfig.comingSoon = { ...(effective.comingSoon || {}) };
   envConfig.comingSoon.tmdb = { ...((effective.comingSoon && effective.comingSoon.tmdb) || {}) };
   envConfig.visual = { ...(effective.visual || {}) };
+  envConfig.recentlyAdded = { ...(effective.recentlyAdded || {}) };
   const config = envConfig;
   const errors = validateRuntime(config);
   if (errors.length > 0) {
@@ -214,5 +236,9 @@ if (isDirectRun) {
 
   app.listen(config.port, () => {
     console.log(`plex-now-showing-server v${pkg.version} listening on :${config.port} (mode=${config.mode}, backend=${config.backend})`);
+    // Install or remove the bundled dashboard cards. Never blocks or fails
+    // the kiosk: it logs and swallows its own errors, and retries for a few
+    // minutes in case Home Assistant is still starting.
+    void syncLovelaceCardsWithRetry({ config });
   });
 }
