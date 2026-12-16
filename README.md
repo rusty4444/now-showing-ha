@@ -1,4 +1,4 @@
-# "Now Showing" Home Assistant Addon
+# Showtime for Home Assistant
 
 <p align="center">
   <a href="https://buymeacoffee.com/rusty4" target="_blank">
@@ -6,21 +6,36 @@
   </a>
 </p>
 
-> This README describes Now Showing v2.3.13. This maintenance release fixes a
-> blank poster at the start of playback while preserving the existing v2.3 behaviour
-> and configuration.
+> **Showtime is the new name for Now Showing.** This README describes v3.0.0,
+> which puts Now Showing, Recently Added and Coming Soon in one add-on. The
+> add-on slug, image and kiosk URL are unchanged, so existing installs update
+> in place and keep their settings.
 
-A full-screen cinema marquee display for Home Assistant that shows what is
-currently playing on Plex, Jellyfin, Emby, Kodi, Apple TV, generic streaming
-devices, or Kaleidescape.
-It is designed for wall-mounted tablets running Fully Kiosk Browser, but it
-also works in any modern browser.
+A full-screen cinema marquee for Home Assistant. One kiosk page shows:
 
-V2.1 keeps the cinema-marquee feel while making the display easier to run as a
-Home Assistant add-on, Docker service, frontend-only page, live Now Showing
-kiosk, or Radarr/Sonarr-powered Coming Soon screensaver.
+- **Now Showing**: what is playing on Plex, Jellyfin, Emby, Kodi, Apple TV,
+  generic streaming devices or Kaleidescape.
+- **Recently Added**: the newest movies and shows in your library, from
+  Radarr/Sonarr or Plex.
+- **Coming Soon**: upcoming releases from your Radarr and Sonarr calendars.
+
+In **Showtime mode** the kiosk does all three by itself. While something is
+playing it shows Now Showing. The rest of the time it rotates Recently Added
+and Coming Soon posters, and the marquee changes to match. It is designed for
+wall-mounted tablets running Fully Kiosk Browser, and works in any modern
+browser.
 
 ![Platform](https://img.shields.io/badge/Platform-Home_Assistant-blue)
+
+<p align="center">
+  <img src="screenshots/v3-showtime-recently-added.jpg" alt="Showtime mode: a Recently Added poster with Added today and New movie badges" width="260">
+  &nbsp;
+  <img src="screenshots/v3-showtime-coming-soon.jpg" alt="Showtime mode: a Coming Soon poster with a date badge and a Digital badge" width="260">
+  &nbsp;
+  <img src="screenshots/v3-showtime-now-showing.jpg" alt="Showtime mode: Now Showing takes over while a film is playing" width="260">
+</p>
+
+<p align="center"><em>One kiosk, three screens: Recently Added and Coming Soon rotate while nothing is playing, and Now Showing takes over when playback starts.</em></p>
 
 <p align="center">
   <img src="screenshots/now-showing.jpg" alt="Now Showing Marquee" width="300">
@@ -29,9 +44,9 @@ kiosk, or Radarr/Sonarr-powered Coming Soon screensaver.
 </p>
 
 <p align="center">
-  <img src="screenshots/v2-now-showing-euphoria.png" alt="V2 bulb frame theme with poster art" width="260">
+  <img src="screenshots/v2-now-showing-euphoria.png" alt="Bulb frame theme with poster art" width="260">
   &nbsp;&nbsp;
-  <img src="screenshots/v2-now-showing-gold-line.png" alt="V2 gold-line frame style" width="260">
+  <img src="screenshots/v2-now-showing-gold-line.png" alt="Gold-line frame style" width="260">
 </p>
 
 <p align="center">
@@ -50,18 +65,35 @@ All three paths use the same kiosk UI. The add-on and Docker paths add the
 Node server that proxies Home Assistant and Plex metadata so API tokens are
 not exposed to the tablet browser.
 
-## What's Changed Since The Last Release
+## What's New In 3.0
 
-V2.3.13 is a maintenance release following v2.3.12. It fixes the poster staying
-blank when the first artwork request fails, without changing the add-on
-configuration or runtime requirements.
+3.0 answers a request for a single instance that covers Now Showing, Coming
+Soon and what is already available to watch
+([#134](https://github.com/rusty4444/now-showing-ha/issues/134)).
 
-| Area | V2.3.13 change |
-|------|---------------|
-| Poster loading | A failed poster load is retried with backoff (up to six attempts), then retried again on the next state update. Previously the poster stayed blank until playback state changed. |
-| Compatibility | Node.js `>=20` remains the runtime floor; all five architecture builds and the add-on config check passed before merge. |
-| Release package | Home Assistant add-on and Node server metadata are aligned at `2.3.13`. |
+| Area | What changed |
+|------|--------------|
+| Showtime mode | New `display_mode: showtime`. Now Showing while something plays, otherwise a rotation that alternates Recently Added and Coming Soon posters. Playback takes over in about a second and the rotation resumes when it stops. |
+| Recently Added | New. The newest arrivals from Radarr/Sonarr import history, or from Plex. Shows alternate with movies, each show appears once with its own poster, and several new episodes collapse into "3 new episodes". Also available alone as `display_mode: recently_added`. |
+| Badges | Rotation posters carry a green badge for when ("Added yesterday", "In 5 days · 21 Dec") and a blue badge for how ("Digital", "Blu-ray", "In cinemas", "New episode"). |
+| Dashboard cards | The add-on bundles the Coming Soon Card and Recently Added Media Card. Switch on `lovelace_cards` and it installs them for your dashboards, no HACS needed. |
+| Name | The add-on, sidebar panel and setup screen are now called Showtime. |
+| Responsiveness | The next poster is preloaded. Feeds are cached so a slow or restarting Radarr/Sonarr never stalls or blanks the kiosk, and setup changes apply straight away. |
+| Bulbs | The marquee bulbs chase as a clean one-on, one-off alternation. |
+| Fix | In `coming_soon` mode, a playback start or stop could briefly replace or blank the Coming Soon poster. |
 
+### Upgrading from 2.x
+
+- Update the add-on as usual. Nothing changes on screen until you choose a new
+  display mode: the default is still `now_showing`.
+- The update asks for access to the Home Assistant config folder. That is only
+  used by the optional `lovelace_cards` feature, to copy two card files into
+  `config/www/showtime/`. With the option off, nothing there is read or written.
+- Kiosk URLs are unchanged. `/now_showing.html` still works, and `/showtime`
+  is a shorter alias for the same page.
+- If you ran two instances or a Fully Kiosk switcher to combine Now Showing
+  and Coming Soon, one instance in Showtime mode now does that. The old setups
+  keep working.
 
 ## Features
 
@@ -71,9 +103,17 @@ configuration or runtime requirements.
   streaming devices, and Kaleidescape Home Assistant `media_player` entities.
 - Streaming app-name badges with app icons when Home Assistant exposes
   `app_name`, including Disney+, YouTube, Netflix, Plex, and similar apps.
+- Showtime mode: Now Showing during playback, and a Recently Added + Coming
+  Soon rotation the rest of the time, on one kiosk URL.
+- Recently Added from Radarr/Sonarr import history or Plex, with one entry per
+  show and "N new episodes" grouping.
 - Coming Soon mode for Radarr/Sonarr upcoming movies and episodes, with
   configurable auto-cycling poster or fanart art for Fully Kiosk screensavers
   and automations.
+- When and how badges on rotation posters ("Added yesterday", "In 5 days ·
+  21 Dec", "Digital", "Blu-ray", "In cinemas", "New episode").
+- Bundled Coming Soon Card and Recently Added Media Card for Lovelace
+  dashboards, installed by the add-on on request.
 - Optional exact player pinning via `player`.
 - Plex username filtering so shared Plex servers can show only your sessions.
 - Tap-for-info panel with synopsis, player, rating, duration, progress, and
@@ -125,7 +165,7 @@ configuration or runtime requirements.
 
 ## Setup A: Home Assistant Add-on
 
-Use this path for HA OS or HA Supervised. It is the recommended V2 install
+Use this path for HA OS or HA Supervised. It is the recommended install
 because Home Assistant Supervisor supplies the API token automatically.
 
 1. Open Home Assistant.
@@ -147,8 +187,12 @@ because Home Assistant Supervisor supplies the API token automatically.
    repositories:
    https://developers.home-assistant.io/docs/add-ons/presentation/#offering-stable-and-canary-version
 
-4. Install **Now Showing**.
+4. Install **Showtime**.
 5. Configure the add-on:
+   - `display_mode`: `showtime` for all three screens, or `now_showing`,
+     `recently_added` or `coming_soon` for one
+   - `radarr_url` / `radarr_api_key` and `sonarr_url` / `sonarr_api_key`:
+     needed for Recently Added and Coming Soon
    - `backend`: `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, or
      `kaleidescape`
    - `player`: optional exact entity ID, for example `media_player.kodi`
@@ -162,6 +206,8 @@ because Home Assistant Supervisor supplies the API token automatically.
    ```text
    http://<ha-ip>:8099/now_showing.html
    ```
+
+   `http://<ha-ip>:8099/showtime` opens the same page.
 
 The direct `8099/tcp` port is useful for Fully Kiosk tablets. Leave the port
 empty in the add-on Network settings if you only want Ingress access.
@@ -187,7 +233,7 @@ http://<docker-host>:8099/now_showing.html
 ```
 
 For the stable v2 release, keep `TAG=latest` or pin this release with
-`TAG=2.3.13`. For the rolling `dev` branch image, set this in `docker/.env`:
+`TAG=3.0.0`. For the rolling `dev` branch image, set this in `docker/.env`:
 
 ```env
 TAG=dev
@@ -336,7 +382,7 @@ Equivalent URL hash example:
 
 | Purpose | Add-on option | Docker env | Frontend key | Values |
 |---------|---------------|------------|--------------|--------|
-| Display mode | `display_mode` | `DISPLAY_MODE` | `displayMode` | `now_showing`, `coming_soon` |
+| Display mode | `display_mode` | `DISPLAY_MODE` | `displayMode` | `now_showing` (default), `showtime`, `recently_added`, `coming_soon` |
 | Media backend | `backend` | `BACKEND` | `backend` | `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, `kaleidescape` |
 | Exact player pin | `player` | `PLAYER` | `player` | Any `media_player.*` entity ID |
 | Plex username filter | `plex_username` | `PLEX_USERNAME` | `plexUsername` | Optional Plex username; blank shows the first active Plex player |
@@ -350,11 +396,91 @@ Equivalent URL hash example:
 | API shared secret | `proxy_secret` | `PROXY_SECRET` | Server only | Optional `X-Proxy-Secret` hardening |
 | Origin allowlist | `allowed_origins` | `ALLOWED_ORIGINS` | Server only | Comma-separated origins |
 
+## Showtime Mode
+
+Set `display_mode` / `DISPLAY_MODE` / `displayMode` to `showtime`, or choose
+**Showtime (all three)** in the setup overlay.
+
+| When | Marquee | What is shown |
+|------|---------|---------------|
+| Something is playing or paused | NOW SHOWING | The poster of what is on, as in `now_showing` mode |
+| Nothing is playing | RECENTLY ADDED / COMING SOON | A poster rotation alternating the two sections, changing every `coming_soon_cycle_interval` seconds |
+
+Each section needs a source. A section without one is left out, and with no
+sources at all Showtime behaves exactly like `now_showing`.
+
+| Section | Source |
+|---------|--------|
+| Now Showing | Home Assistant `media_player` entities (`backend`, `player`) |
+| Recently Added | Radarr/Sonarr import history, or Plex (`plex_url` + `plex_token`) |
+| Coming Soon | Radarr/Sonarr calendars |
+
+If Radarr or Sonarr is down, the other section keeps rotating and the kiosk
+keeps showing the posters it already has.
+
+Showtime mode needs the add-on or Docker server for Recently Added. A
+frontend-only install in `showtime` mode rotates Coming Soon only.
+
+## Recently Added Configuration
+
+Used by `showtime` and `recently_added` modes. Radarr and Sonarr details are
+shared with Coming Soon (see the next section).
+
+| Purpose | Add-on option | Docker env | Values |
+|---------|---------------|------------|--------|
+| Marquee text | `recently_added_title` | `RECENTLY_ADDED_TITLE` | Default `Recently Added` |
+| Source | `recently_added_source` | `RECENTLY_ADDED_SOURCE` | `auto` (default): Radarr/Sonarr when configured, otherwise Plex. `arr` or `plex` forces one. |
+| Movie count | `recently_added_movies_count` | `RECENTLY_ADDED_MOVIES_COUNT` | `0` to `50`, default `5` |
+| Show count | `recently_added_shows_count` | `RECENTLY_ADDED_SHOWS_COUNT` | `0` to `50`, default `5` |
+| Window | `recently_added_max_age_days` | `RECENTLY_ADDED_MAX_AGE_DAYS` | Only titles that arrived in this many days. `1` to `365`, default `30` |
+
+How it picks titles:
+
+- **Radarr/Sonarr** lists completed downloads, so it works whichever media
+  server you use. Files that were already on disk when you first added them to
+  Radarr/Sonarr are not counted.
+- **Plex** uses the server's own recently added list.
+- A show appears once, with the show's poster. One new episode reads
+  `S02E03 / Title`; more than one reads "3 new episodes".
+- Shows and movies alternate, shows first, newest first.
+- Jellyfin, Emby and Kodi libraries are not queried directly. Use
+  Radarr/Sonarr with those.
+
+The same settings are in the setup overlay:
+
+<p align="center">
+  <img src="screenshots/v3-setup-showtime.jpg" alt="Setup overlay with the Showtime display mode and Recently Added settings" width="520">
+</p>
+
+## Dashboard Cards
+
+The add-on bundles two Lovelace cards by the same author:
+
+| Card | Type | Bundled version |
+|------|------|-----------------|
+| [Coming Soon Card](https://github.com/rusty4444/coming-soon-card) | `custom:coming-soon-card` | 1.3.1 |
+| [Recently Added Media Card](https://github.com/rusty4444/recently-added-media-card) | `custom:recently-added-media-card` | 2.1.7 |
+
+Set `lovelace_cards: true` and restart the add-on. It copies the cards to
+`config/www/showtime/`, where Home Assistant serves them at
+`/local/showtime/<card>.js`, and registers them as dashboard resources. Refresh
+the browser and add either card by its type. Each card is configured with its
+own settings, as described in its README.
+
+- A card you already have from HACS is detected and left alone.
+- Turning the option off removes the copied files and their resources.
+- If `config/www` did not exist before, restart Home Assistant once so it
+  starts serving `/local/`.
+- Docker installs: the files are served at
+  `http://<host>:8099/cards/<card>.js`.
+
+Details are in [`addons/plex-now-showing/DOCS.md`](addons/plex-now-showing/DOCS.md#dashboard-cards).
+
 ## Coming Soon Configuration
 
-Set `display_mode` / `DISPLAY_MODE` / `displayMode` to `coming_soon` to make
-the kiosk rotate upcoming Radarr/Sonarr items instead of live playback. This is
-useful as a Fully Kiosk screensaver URL or as a target for HA automations.
+Used by `showtime` and `coming_soon` modes. Set `display_mode` /
+`DISPLAY_MODE` / `displayMode` to `coming_soon` to rotate only upcoming
+Radarr/Sonarr items, never live playback.
 
 | Purpose | Add-on option | Docker env | Frontend key | Values |
 |---------|---------------|------------|--------------|--------|
@@ -376,37 +502,13 @@ useful as a Fully Kiosk screensaver URL or as a target for HA automations.
 
 ### Using Now Showing And Coming Soon Together
 
-`display_mode` is global for one add-on/server instance, so a single running
-server is either Now Showing or Coming Soon. To use both at the same time, run
-two display URLs:
+Use [Showtime mode](#showtime-mode): one instance shows Now Showing during
+playback and rotates Recently Added and Coming Soon otherwise.
 
-- **Add-on + frontend-only**: keep the add-on on `display_mode: now_showing`
-  for live playback, then use a copied frontend-only
-  `/local/now_showing.html#displayMode=coming_soon...` URL for a Coming Soon
-  screensaver tablet.
-- **Two Docker containers**: run one container on port `8099` with
-  `DISPLAY_MODE=now_showing`, and a second on another port, for example
-  `8100`, with `DISPLAY_MODE=coming_soon` plus Radarr/Sonarr settings.
-- **Two frontend-only URLs**: use the same copied HTML with different hash or
-  `localStorage` settings per tablet/browser.
-
-Fully Kiosk examples:
-
-```text
-Now Showing URL: http://<ha-ip>:8099/now_showing.html
-Coming Soon URL: http://<ha-ip>:8100/now_showing.html
-```
-
-For frontend-only Coming Soon:
-
-```text
-http://<ha-ip>:8123/local/now_showing.html#displayMode=coming_soon&comingSoonTitle=Coming%20Soon&radarrUrl=http%3A%2F%2Fradarr.local%3A7878&radarrApiKey=YOUR_KEY&comingSoonMoviesCount=8&comingSoonCycleInterval=10
-```
-
-Use the Now Showing URL as the playback target in the Blueprint or built-in
-Fully Kiosk switcher. Use the Coming Soon URL as Fully Kiosk's screensaver
-URL, start URL, or as the `stopped_url` if you want tablets to return to
-upcoming releases after playback stops.
+Before 3.0 this needed two display URLs (two Docker containers, or the add-on
+plus a frontend-only page) and Fully Kiosk switching between them. Those
+setups still work if you prefer separate screens: each instance has its own
+`display_mode`.
 
 ## Visual Configuration
 
@@ -516,7 +618,8 @@ paused, or always visible while media is active.
 
 | Path | Purpose |
 |------|---------|
-| `www/now_showing.html` | The kiosk UI |
+| `www/now_showing.html` | The kiosk UI (all display modes) |
+| `www/cards/` | Bundled Lovelace cards and their version manifest |
 | `www/now_showing.config.example.js` | Frontend-only runtime config example |
 | `server/` | Unified Node server for add-on and Docker installs |
 | `addons/plex-now-showing/` | Home Assistant add-on package |
@@ -548,6 +651,10 @@ paused, or always visible while media is active.
   switcher for that tablet.
 
 ## Related
+
+Both cards below are bundled with the add-on (see
+[Dashboard Cards](#dashboard-cards)) and are also available on their own
+through HACS.
 
 Looking for a dashboard card showing recently added media? Check out
 [recently-added-media-card](https://github.com/rusty4444/recently-added-media-card),
