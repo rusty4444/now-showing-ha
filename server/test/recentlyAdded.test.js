@@ -26,40 +26,59 @@ function arrConfig(overrides = {}) {
   };
 }
 
+const IMPORTED = 'downloadFolderImported';
+
 const radarrHistory = {
   records: [
-    { movieId: 1, date: daysAgo(0, 2), movie: { id: 1, title: 'Fresh Film', year: 2026, hasFile: true, genres: ['Drama', 'Thriller'], certification: 'M', runtime: 112, overview: 'New.', images: [{ coverType: 'poster', remoteUrl: 'https://img/fresh.jpg' }, { coverType: 'fanart', remoteUrl: 'https://img/fresh-fan.jpg' }] } },
-    { movieId: 2, date: daysAgo(3), movie: { id: 2, title: 'Three Days', year: 2025, hasFile: true, images: [] } },
+    { movieId: 1, eventType: IMPORTED, date: daysAgo(0, 2), movie: { id: 1, title: 'Fresh Film', year: 2026, hasFile: true, genres: ['Drama', 'Thriller'], certification: 'M', runtime: 112, overview: 'New.', images: [{ coverType: 'poster', remoteUrl: 'https://img/fresh.jpg' }, { coverType: 'fanart', remoteUrl: 'https://img/fresh-fan.jpg' }] } },
+    // Grabs, renames and library scans are not arrivals.
+    { movieId: 7, eventType: 'grabbed', date: daysAgo(0, 3), movie: { id: 7, title: 'Only Grabbed', hasFile: false } },
+    { movieId: 8, eventType: 'movieFolderImported', date: daysAgo(0, 4), movie: { id: 8, title: 'Library Scan', hasFile: true } },
+    { movieId: 2, eventType: IMPORTED, date: daysAgo(3), movie: { id: 2, title: 'Three Days', year: 2025, hasFile: true, images: [] } },
     // Older duplicate import of movie 1 (quality upgrade) is ignored.
-    { movieId: 1, date: daysAgo(5), movie: { id: 1, title: 'Fresh Film', hasFile: true } },
+    { movieId: 1, eventType: IMPORTED, date: daysAgo(5), movie: { id: 1, title: 'Fresh Film', hasFile: true } },
     // File deleted since import.
-    { movieId: 3, date: daysAgo(1), movie: { id: 3, title: 'Deleted', hasFile: false } },
+    { movieId: 3, eventType: IMPORTED, date: daysAgo(1), movie: { id: 3, title: 'Deleted', hasFile: false } },
     // Outside the 30-day window.
-    { movieId: 4, date: daysAgo(45), movie: { id: 4, title: 'Too Old', hasFile: true } },
-  ],
+    { movieId: 4, eventType: IMPORTED, date: daysAgo(45), movie: { id: 4, title: 'Too Old', hasFile: true } },
+  ].sort((x, y) => new Date(y.date) - new Date(x.date)),
 };
 
+// Sonarr history is fetched "light": ids and dates only.
 const sonarrHistory = {
   records: [
-    { seriesId: 10, episodeId: 100, date: daysAgo(1), series: { id: 10, title: 'Solo Show', year: 2024, overview: 'Series overview.', images: [{ coverType: 'poster', remoteUrl: 'https://img/solo.jpg' }] }, episode: { seasonNumber: 2, episodeNumber: 3, title: 'The One', overview: 'Episode overview.' } },
-    { seriesId: 11, episodeId: 110, date: daysAgo(2), series: { id: 11, title: 'Binge Drop', overview: 'Whole season.', images: [{ coverType: 'poster', remoteUrl: 'https://img/binge.jpg' }] }, episode: { seasonNumber: 1, episodeNumber: 3, title: 'C' } },
-    { seriesId: 11, episodeId: 109, date: daysAgo(2, 1), series: { id: 11, title: 'Binge Drop' }, episode: { seasonNumber: 1, episodeNumber: 2, title: 'B' } },
+    { seriesId: 10, episodeId: 100, eventType: IMPORTED, date: daysAgo(1), sourceTitle: 'Solo.Show.S02E03' },
+    { seriesId: 13, episodeId: 130, eventType: 'grabbed', date: daysAgo(1, 1) },
+    { seriesId: 11, episodeId: 110, eventType: IMPORTED, date: daysAgo(2) },
+    { seriesId: 11, episodeId: 109, eventType: IMPORTED, date: daysAgo(2, 1) },
     // Same episode imported twice counts once.
-    { seriesId: 11, episodeId: 109, date: daysAgo(2, 2), series: { id: 11, title: 'Binge Drop' }, episode: { seasonNumber: 1, episodeNumber: 2, title: 'B' } },
-    { seriesId: 12, episodeId: 120, date: daysAgo(60), series: { id: 12, title: 'Ancient' }, episode: { seasonNumber: 1, episodeNumber: 1 } },
+    { seriesId: 11, episodeId: 109, eventType: IMPORTED, date: daysAgo(2, 2) },
+    { seriesId: 14, episodeId: 140, eventType: 'seriesFolderImported', date: daysAgo(3) },
+    { seriesId: 12, episodeId: 120, eventType: IMPORTED, date: daysAgo(60) },
   ],
+};
+const sonarrSeries = {
+  10: { id: 10, title: 'Solo Show', year: 2024, overview: 'Series overview.', images: [{ coverType: 'poster', remoteUrl: 'https://img/solo.jpg' }] },
+  11: { id: 11, title: 'Binge Drop', overview: 'Whole season.', images: [{ coverType: 'poster', remoteUrl: 'https://img/binge.jpg' }] },
+};
+const sonarrEpisodes = {
+  100: { id: 100, seasonNumber: 2, episodeNumber: 3, title: 'The One', overview: 'Episode overview.' },
 };
 
 function arrFetch(calls = []) {
   return async (url, options = {}) => {
     calls.push({ url, headers: options.headers || {} });
     if (url.includes('radarr')) return response(radarrHistory);
-    if (url.includes('sonarr')) return response(sonarrHistory);
+    const series = url.match(/sonarr[^/]*\/api\/v3\/series\/(\d+)$/);
+    if (series) return sonarrSeries[series[1]] ? response(sonarrSeries[series[1]]) : response({}, false, 404);
+    const episode = url.match(/sonarr[^/]*\/api\/v3\/episode\/(\d+)$/);
+    if (episode) return sonarrEpisodes[episode[1]] ? response(sonarrEpisodes[episode[1]]) : response({}, false, 404);
+    if (url.includes('sonarr') && url.includes('/history')) return response(sonarrHistory);
     throw new Error(`unexpected url ${url}`);
   };
 }
 
-test('Radarr/Sonarr history: TV first then movie, deduped, windowed, no deleted files', async () => {
+test('Radarr/Sonarr history: TV first then movie, deduped, windowed, downloads only, no deleted files', async () => {
   const calls = [];
   const items = await fetchRecentlyAddedItems({ config: arrConfig(), fetchImpl: arrFetch(calls), now: NOW });
 
@@ -69,11 +88,18 @@ test('Radarr/Sonarr history: TV first then movie, deduped, windowed, no deleted 
   assert.ok(items.every(i => i.section === 'recently_added' && i.releaseType === 'added'));
 
   const radarrCall = calls.find(c => c.url.includes('radarr'));
-  assert.equal(radarrCall.url, 'http://radarr.lan:7878/api/v3/history?page=1&pageSize=100&sortKey=date&sortDirection=descending&eventType=3&includeMovie=true');
+  assert.equal(radarrCall.url, 'http://radarr.lan:7878/api/v3/history?page=1&pageSize=250&sortKey=date&sortDirection=descending&includeMovie=true');
   assert.equal(radarrCall.headers['X-Api-Key'], 'rkey');
-  const sonarrCall = calls.find(c => c.url.includes('sonarr'));
-  assert.match(sonarrCall.url, /eventType=3&includeSeries=true&includeEpisode=true$/);
-  assert.equal(sonarrCall.headers['X-Api-Key'], 'skey');
+  const sonarrCalls = calls.filter(c => c.url.includes('sonarr')).map(c => c.url.replace('http://sonarr.lan:8989/api/v3/', ''));
+  // One light history page (never filtered server-side: that is the slow
+  // query on a big Sonarr), then details only for the titles shown.
+  assert.deepEqual(sonarrCalls.sort(), [
+    'episode/100',
+    'history?page=1&pageSize=250&sortKey=date&sortDirection=descending',
+    'series/10',
+    'series/11',
+  ]);
+  assert.ok(calls.filter(c => c.url.includes('sonarr')).every(c => c.headers['X-Api-Key'] === 'skey'));
 });
 
 test('item details: labels, subtitle, show poster, no API key in any URL', async () => {
@@ -100,6 +126,43 @@ test('item details: labels, subtitle, show poster, no API key in any URL', async
 
   const blob = JSON.stringify(items);
   assert.ok(!blob.includes('rkey') && !blob.includes('skey') && !blob.includes('apikey'));
+});
+
+test('a busy library: pages until enough shows are found, then stops; counts past the page cap are a floor', async () => {
+  // 3 pages of 250 imports: page 1 is all one show, page 2 mostly a second, page 3 a third.
+  const page = (n) => Array.from({ length: 250 }, (_, i) => ({
+    seriesId: n === 2 && i >= 200 ? 23 : 20 + n,
+    episodeId: n * 1000 + i,
+    eventType: IMPORTED,
+    date: new Date(NOW.getTime() - (n * 250 + i) * 60000).toISOString(),
+  }));
+  const pagesAsked = [];
+  const fetchImpl = async (url) => {
+    const m = url.match(/history\?page=(\d+)/);
+    if (m) { pagesAsked.push(Number(m[1])); return response({ records: page(Number(m[1])) }); }
+    const s = url.match(/series\/(\d+)$/);
+    if (s) return response({ id: Number(s[1]), title: `Show ${s[1]}` });
+    return response({}, false, 404);
+  };
+  const cfg = { comingSoon: { sonarrUrl: 'http://sonarr.lan', sonarrApiKey: 'k' }, recentlyAdded: { source: 'arr', moviesCount: 0, showsCount: 1, maxAgeDays: 30 } };
+  const one = await fetchRecentlyAddedItems({ config: cfg, fetchImpl, now: NOW });
+  // Wanted 1 show: page 2 reveals a second, so the walk stops there.
+  assert.deepEqual(pagesAsked, [1, 2]);
+  assert.deepEqual(one.map(i => `${i.title}|${i.subtitle}`), ['Show 21|250 new episodes']);
+
+  pagesAsked.length = 0;
+  cfg.recentlyAdded.showsCount = 5;
+  const many = await fetchRecentlyAddedItems({ config: cfg, fetchImpl, now: NOW });
+  assert.deepEqual(pagesAsked, [1, 2, 3], 'never more than three pages');
+  assert.deepEqual(many.map(i => `${i.title}|${i.subtitle}`), [
+    'Show 21|250+ new episodes', 'Show 22|200+ new episodes', 'Show 23|300+ new episodes',
+  ]);
+});
+
+test('a show whose details cannot be fetched is dropped without failing the feed', async () => {
+  const fetchImpl = async (url, options) => (/series\/11$/.test(url) ? response({}, false, 500) : arrFetch()(url, options));
+  const items = await fetchRecentlyAddedItems({ config: arrConfig(), fetchImpl, now: NOW });
+  assert.deepEqual(items.map(i => i.title), ['Solo Show', 'Fresh Film', 'Three Days']);
 });
 
 test('counts are honoured; a zero count skips that service entirely', async () => {

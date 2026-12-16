@@ -7,19 +7,16 @@ import { fetchComingSoonItems, hasComingSoonSource } from '../comingSoon.js';
 // Shared by /api/coming-soon and the mixed /api/showtime feed so both hit the
 // same cache entry.
 export async function loadComingSoonPayload({ cache, tmdbCache = null, config, fetchImpl = globalThis.fetch }) {
-  let payload = cache.get('coming-soon');
-  if (payload === undefined) {
+  return cache.load('coming-soon', async () => {
     const items = await fetchComingSoonItems({ config, fetchImpl, tmdbCache });
-    payload = {
+    return {
       title: config.comingSoon?.title || 'Coming Soon',
       imageType: config.comingSoon?.imageType || 'poster',
       cycleInterval: config.comingSoon?.cycleInterval || 8,
       items,
       generatedAt: new Date().toISOString(),
     };
-    cache.set('coming-soon', payload);
-  }
-  return payload;
+  });
 }
 
 export function comingSoonRoute({ cache, tmdbCache = null, config, fetchImpl = globalThis.fetch }) {

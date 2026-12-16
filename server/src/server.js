@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 
 import { loadConfig, validate as validateRuntime } from './config.js';
 import { createCache } from './cache.js';
+import { createFeedCache } from './feedCache.js';
 import { createHaClient } from './ha.js';
 import { createHaWsClient } from './haWs.js';
 import { createEventBroadcaster } from './routes/events.js';
@@ -36,7 +37,7 @@ import { syncLovelaceCards } from './lovelaceCards.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
 
-export function createApp({ config, haClient, overlayStore, baseConfig }) {
+export function createApp({ config, haClient, overlayStore, baseConfig, sectionDeadlineMs }) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -93,7 +94,7 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
 
   const stateCache = createCache(config.stateTtl);
   const mediaInfoCache = createCache(config.mediaInfoTtl);
-  const comingSoonCache = createCache(config.comingSoonTtl);
+  const comingSoonCache = createFeedCache(config.comingSoonTtl);
   // Long-lived TMDB cache: typed release dates rarely change, and we want
   // them to outlive a single Coming Soon page refresh.
   const tmdbCache = createCache(config.tmdbTtl);
@@ -112,7 +113,7 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
   app.use(plexArtRoute({ config }));
   app.use(nightModeRoute({ haClient, config }));
   app.use(comingSoonRoute({ cache: comingSoonCache, tmdbCache, config }));
-  app.use(showtimeRoute({ cache: comingSoonCache, tmdbCache, config }));
+  app.use(showtimeRoute({ cache: comingSoonCache, tmdbCache, config, sectionDeadlineMs }));
   app.get('/api/events', eventBus.eventsRoute);
 
   // Friendly alias for the kiosk page (the file keeps its historical name so

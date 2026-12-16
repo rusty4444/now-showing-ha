@@ -5,7 +5,8 @@
 //                          rotation. The kiosk shows this while nothing is
 //                          playing and switches to Now Showing on playback.
 //
-// Both reuse the Coming Soon cache (same TTL) under their own keys. In the
+// Both share the feed cache (feedCache.js: single flight, stale while
+// revalidate) with Coming Soon, under their own keys. In the
 // mixed feed each section is fetched independently: one source being down
 // never blanks the other.
 
@@ -15,10 +16,9 @@ import { fetchRecentlyAddedItems, hasRecentlyAddedSource, resolveRecentlyAddedSo
 import { loadComingSoonPayload } from './comingSoon.js';
 
 export async function loadRecentlyAddedPayload({ cache, config, fetchImpl = globalThis.fetch }) {
-  let payload = cache.get('recently-added');
-  if (payload === undefined) {
+  return cache.load('recently-added', async () => {
     const items = await fetchRecentlyAddedItems({ config, fetchImpl });
-    payload = {
+    return {
       title: config.recentlyAdded?.title || 'Recently Added',
       source: resolveRecentlyAddedSource(config),
       imageType: config.comingSoon?.imageType || 'poster',
@@ -26,9 +26,7 @@ export async function loadRecentlyAddedPayload({ cache, config, fetchImpl = glob
       items,
       generatedAt: new Date().toISOString(),
     };
-    cache.set('recently-added', payload);
-  }
-  return payload;
+  });
 }
 
 // Alternate the two sections, Recently Added first: RA, CS, RA, CS, ...
@@ -42,7 +40,15 @@ export function mixSections(recentlyAdded = [], comingSoon = []) {
   return out;
 }
 
-export function showtimeRoute({ cache, tmdbCache = null, config, fetchImpl = globalThis.fetch }) {
+// How long the mixed feed waits for one section before answering without it.
+// A large Sonarr can take many seconds on a cold cache; the other section
+// should be on screen meanwhile. The slow fetch keeps running (single flight)
+// and its posters join the rotation on a later request.
+const SECTION_DEADLINE_MS = 2500;
+
+export function showtimeRoute({
+  cache, tmdbCache = null, config, fetchImpl = globalThis.fetch, sectionDeadlineMs = SECTION_DEADLINE_MS,
+}) {
   const r = Router();
 
   r.get('/api/recently-added', async (_req, res) => {
@@ -71,11 +77,20 @@ export function showtimeRoute({ cache, tmdbCache = null, config, fetchImpl = glo
 
     const section = async (wanted, load) => {
       if (!wanted) return { status: 'not_configured', items: [] };
+      let timer;
+      const deadline = new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ status: 'loading', items: [] }), sectionDeadlineMs);
+      });
+      const result = Promise.resolve()
+        .then(load)
+        .then(
+          payload => ({ status: 'ok', items: Array.isArray(payload.items) ? payload.items : [] }),
+          err => ({ status: 'unreachable', items: [], message: err.message || String(err) }),
+        );
       try {
-        const payload = await load();
-        return { status: 'ok', items: Array.isArray(payload.items) ? payload.items : [] };
-      } catch (err) {
-        return { status: 'unreachable', items: [], message: err.message || String(err) };
+        return await Promise.race([result, deadline]);
+      } finally {
+        clearTimeout(timer);
       }
     };
     const [recent, soon] = await Promise.all([

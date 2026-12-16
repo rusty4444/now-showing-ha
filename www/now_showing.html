@@ -6222,10 +6222,26 @@
     }
 
     let pollSeq = 0;
+    let pollInFlight = false;
+    let pollQueued = false;
     async function poll() {
+      // One poll at a time. If a feed is slow (a large Radarr/Sonarr can take
+      // seconds), rotation ticks must queue behind the request in flight
+      // rather than start another and throw the first answer away, or the
+      // screen would never update.
+      if (pollInFlight) { pollQueued = true; return; }
+      pollInFlight = true;
       const seq = ++pollSeq;
-      const data = await fetchNowShowingData();
-      // A newer poll or an SSE playback push has taken over.
+      let data = null;
+      try {
+        data = await fetchNowShowingData();
+      } catch (err) {
+        console.warn('Poll failed:', err);
+      } finally {
+        pollInFlight = false;
+        if (pollQueued) { pollQueued = false; setTimeout(() => { void poll(); }, 0); }
+      }
+      // An SSE playback push has taken over while we were waiting.
       if (seq !== pollSeq) return;
       if (data) {
         showMedia(data);

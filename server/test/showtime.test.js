@@ -69,14 +69,16 @@ function stubUpstreams(t, { radarrHistoryStatus = 200, calls = [] } = {}) {
     calls.push(u);
     if (u.includes('radarr') && u.includes('/history')) {
       return json({ records: [
-        { movieId: 1, date: iso(-1), movie: { id: 1, title: 'New Film', year: 2026, hasFile: true, images: [{ coverType: 'poster', remoteUrl: 'https://img/new-film.jpg' }] } },
+        { movieId: 1, eventType: 'downloadFolderImported', date: iso(-1), movie: { id: 1, title: 'New Film', year: 2026, hasFile: true, images: [{ coverType: 'poster', remoteUrl: 'https://img/new-film.jpg' }] } },
       ] }, radarrHistoryStatus);
     }
     if (u.includes('sonarr') && u.includes('/history')) {
       return json({ records: [
-        { seriesId: 5, episodeId: 50, date: iso(-2), series: { id: 5, title: 'New Show' }, episode: { seasonNumber: 1, episodeNumber: 2, title: 'Two' } },
+        { seriesId: 5, episodeId: 50, eventType: 'downloadFolderImported', date: iso(-2) },
       ] });
     }
+    if (u.includes('sonarr') && u.endsWith('/series/5')) return json({ id: 5, title: 'New Show' });
+    if (u.includes('sonarr') && u.endsWith('/episode/50')) return json({ id: 50, seasonNumber: 1, episodeNumber: 2, title: 'Two' });
     if (u.includes('radarr') && u.includes('/calendar')) {
       return json([{ id: 9, title: 'Next Film', year: 2027, digitalRelease: iso(10), hasFile: false }]);
     }
@@ -89,7 +91,7 @@ function stubUpstreams(t, { radarrHistoryStatus = 200, calls = [] } = {}) {
   return calls;
 }
 
-function startApp(t, cfg = config()) {
+function startApp(t, cfg = config(), appOptions = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'showtime-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const overlayStore = createOverlayStore(join(dir, 'overlay.json'));
@@ -98,6 +100,7 @@ function startApp(t, cfg = config()) {
     haClient: { getStates: async () => [] },
     overlayStore,
     baseConfig: JSON.parse(JSON.stringify(cfg)),
+    ...appOptions,
   });
   return new Promise((resolve) => {
     const server = app.listen(0, '127.0.0.1', () => {
@@ -173,6 +176,29 @@ test('GET /api/showtime keeps the healthy section when the other source is down'
   assert.match(body.sections.recently_added.message, /Radarr history returned 500/);
   assert.deepEqual(body.sections.coming_soon, { status: 'ok', count: 2 });
   assert.deepEqual(body.items.map(i => i.title), ['Next Film', 'Next Show']);
+});
+
+test('GET /api/showtime does not wait for a slow section: it answers with the other and fills in later', async (t) => {
+  stubUpstreams(t);
+  const inner = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes('sonarr') && String(url).includes('/history')) await gate;
+    return inner(url, options);
+  };
+  const url = await startApp(t, config(), { sectionDeadlineMs: 60 });
+  const started = Date.now();
+  const first = await realFetch(`${url}/api/showtime`).then(r => r.json());
+  assert.ok(Date.now() - started < 1500, 'must not block on the slow section');
+  assert.deepEqual(first.sections.recently_added, { status: 'loading', count: 0 });
+  assert.deepEqual(first.items.map(i => i.title), ['Next Film', 'Next Show']);
+
+  release();
+  await new Promise(r => setTimeout(r, 80));
+  const second = await realFetch(`${url}/api/showtime`).then(r => r.json());
+  assert.deepEqual(second.sections.recently_added, { status: 'ok', count: 2 });
+  assert.equal(second.items.length, 4);
 });
 
 test('GET /api/showtime is 503 only when neither section has a source', async (t) => {

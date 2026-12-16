@@ -14,9 +14,12 @@
 // ever placed in a URL that reaches the browser.
 
 const DAY_MS = 86400000;
-// Radarr and Sonarr both use 3 for "downloadFolderImported".
-const EVENT_IMPORTED = 3;
-const HISTORY_PAGE_SIZE = 100;
+// A completed download landing in the library. Library scans of files that
+// were already on disk (seriesFolderImported / movieFolderImported) are not
+// counted: a first-time library import would flood the rotation.
+const EVENT_IMPORTED = 'downloadFolderImported';
+const HISTORY_PAGE_SIZE = 250;
+const HISTORY_MAX_PAGES = 3;
 
 export const RECENTLY_ADDED_SOURCES = ['auto', 'arr', 'plex'];
 
@@ -62,8 +65,8 @@ export async function fetchRecentlyAddedItems({
   let shows = [];
   if (source === 'arr') {
     [movies, shows] = await Promise.all([
-      moviesCount > 0 ? fetchRadarrRecent({ config, fetchImpl, cutoff, now }) : [],
-      showsCount > 0 ? fetchSonarrRecent({ config, fetchImpl, cutoff, now }) : [],
+      moviesCount > 0 ? fetchRadarrRecent({ config, fetchImpl, cutoff, now, wanted: moviesCount }) : [],
+      showsCount > 0 ? fetchSonarrRecent({ config, fetchImpl, cutoff, now, wanted: showsCount }) : [],
     ]);
   } else {
     ({ movies, shows } = await fetchPlexRecent({ config, fetchImpl, cutoff, now }));
@@ -73,36 +76,72 @@ export async function fetchRecentlyAddedItems({
   return interleave(shows.slice(0, showsCount), movies.slice(0, moviesCount));
 }
 
-async function fetchHistory({ base, apiKey, extra, fetchImpl, label }) {
-  const url = `${base}/api/v3/history?page=1&pageSize=${HISTORY_PAGE_SIZE}`
-    + `&sortKey=date&sortDirection=descending&eventType=${EVENT_IMPORTED}${extra}`;
-  const resp = await fetchImpl(url, { headers: { 'X-Api-Key': apiKey } });
-  if (!resp.ok) {
-    const err = new Error(`${label} history returned ${resp.status}`);
-    err.status = resp.status;
-    throw err;
+// Walk the newest history pages and collect import events, newest first.
+//
+// The query is deliberately unfiltered and "light" (no embedded series or
+// episode objects). On a large Sonarr (hundreds of thousands of history
+// rows) asking the server to filter by eventType takes most of a minute,
+// while the plain newest-first page comes back in a few seconds; details are
+// then looked up only for the handful of titles that will be shown.
+async function fetchImports({ base, apiKey, extra = '', idKey, wanted, cutoff, fetchImpl, label }) {
+  const events = [];
+  const distinct = new Set();
+  let truncated = false;
+  for (let page = 1; page <= HISTORY_MAX_PAGES; page += 1) {
+    const url = `${base}/api/v3/history?page=${page}&pageSize=${HISTORY_PAGE_SIZE}`
+      + `&sortKey=date&sortDirection=descending${extra}`;
+    const resp = await fetchImpl(url, { headers: { 'X-Api-Key': apiKey } });
+    if (!resp.ok) {
+      const err = new Error(`${label} history returned ${resp.status}`);
+      err.status = resp.status;
+      throw err;
+    }
+    const data = await resp.json();
+    const records = Array.isArray(data?.records) ? data.records : (Array.isArray(data) ? data : []);
+    let reachedCutoff = false;
+    for (const rec of records) {
+      const ts = new Date(rec.date).getTime();
+      if (!Number.isFinite(ts)) continue;
+      if (ts < cutoff) { reachedCutoff = true; break; }
+      if (rec.eventType !== EVENT_IMPORTED) continue;
+      const id = rec[idKey];
+      if (!id) continue;
+      events.push({ rec, id, ts });
+      distinct.add(id);
+    }
+    const lastPage = records.length < HISTORY_PAGE_SIZE;
+    if (reachedCutoff || lastPage) break;
+    // Enough titles for the rotation, plus one page of slack so the episode
+    // counts of the last title are not cut short.
+    if (distinct.size > wanted) break;
+    if (page === HISTORY_MAX_PAGES) truncated = true;
   }
-  const data = await resp.json();
-  return Array.isArray(data?.records) ? data.records : (Array.isArray(data) ? data : []);
+  return { events, truncated };
 }
 
-async function fetchRadarrRecent({ config, fetchImpl, cutoff, now }) {
+async function fetchJson({ url, apiKey, fetchImpl }) {
+  const resp = await fetchImpl(url, { headers: { 'X-Api-Key': apiKey } });
+  if (!resp.ok) return null;
+  return resp.json();
+}
+
+async function fetchRadarrRecent({ config, fetchImpl, cutoff, now, wanted }) {
   const c = config?.comingSoon || {};
   if (!c.radarrUrl || !c.radarrApiKey) return [];
-  const records = await fetchHistory({
+  const { events } = await fetchImports({
     base: trimSlash(c.radarrUrl),
     apiKey: c.radarrApiKey,
     extra: '&includeMovie=true',
+    idKey: 'movieId',
+    wanted,
+    cutoff,
     fetchImpl,
     label: 'Radarr',
   });
   const seen = new Set();
   const out = [];
-  for (const rec of records) {
+  for (const { rec, id, ts } of events) {
     const movie = rec.movie || {};
-    const id = rec.movieId || movie.id;
-    const ts = new Date(rec.date).getTime();
-    if (!id || !Number.isFinite(ts) || ts < cutoff) continue;
     // Newest import wins; a later quality upgrade of the same film is the
     // same title as far as the viewer is concerned.
     if (seen.has(id)) continue;
@@ -132,39 +171,50 @@ async function fetchRadarrRecent({ config, fetchImpl, cutoff, now }) {
   return out;
 }
 
-async function fetchSonarrRecent({ config, fetchImpl, cutoff, now }) {
+async function fetchSonarrRecent({ config, fetchImpl, cutoff, now, wanted }) {
   const c = config?.comingSoon || {};
   if (!c.sonarrUrl || !c.sonarrApiKey) return [];
-  const records = await fetchHistory({
-    base: trimSlash(c.sonarrUrl),
-    apiKey: c.sonarrApiKey,
-    extra: '&includeSeries=true&includeEpisode=true',
-    fetchImpl,
-    label: 'Sonarr',
+  const base = trimSlash(c.sonarrUrl);
+  const apiKey = c.sonarrApiKey;
+  const { events, truncated } = await fetchImports({
+    base, apiKey, idKey: 'seriesId', wanted, cutoff, fetchImpl, label: 'Sonarr',
   });
   // One entry per series: the newest import carries the date, and we count
   // how many distinct episodes of that series arrived inside the window.
   const bySeries = new Map();
-  for (const rec of records) {
-    const series = rec.series || {};
-    const id = rec.seriesId || series.id;
-    const ts = new Date(rec.date).getTime();
-    if (!id || !Number.isFinite(ts) || ts < cutoff) continue;
+  for (const { rec, id, ts } of events) {
     let entry = bySeries.get(id);
     if (!entry) {
-      entry = { rec, series, ts, episodes: new Set() };
+      entry = { id, ts, episodeId: rec.episodeId, sourceTitle: rec.sourceTitle, episodes: new Set() };
       bySeries.set(id, entry);
     }
-    entry.episodes.add(rec.episodeId || `${rec.episode?.seasonNumber}x${rec.episode?.episodeNumber}`);
+    entry.episodes.add(rec.episodeId || rec.id);
   }
-  return [...bySeries.values()].map(({ rec, series, ts, episodes }) => {
-    const ep = rec.episode || {};
+  const top = [...bySeries.values()].slice(0, wanted);
+  // Details only for what will be shown: the series, plus the episode when
+  // exactly one arrived. A failed lookup drops that one title, not the feed.
+  const detailed = await Promise.all(top.map(async (entry) => {
+    try {
+      const [series, episode] = await Promise.all([
+        fetchJson({ url: `${base}/api/v3/series/${entry.id}`, apiKey, fetchImpl }),
+        entry.episodes.size === 1 && entry.episodeId
+          ? fetchJson({ url: `${base}/api/v3/episode/${entry.episodeId}`, apiKey, fetchImpl })
+          : null,
+      ]);
+      return series ? { entry, series, ep: episode || {} } : null;
+    } catch {
+      return null;
+    }
+  }));
+  return detailed.filter(Boolean).map(({ entry, series, ep }) => {
+    const { ts, episodes } = entry;
     const season = Number(ep.seasonNumber);
     const number = Number(ep.episodeNumber);
-    const hasNumbers = Number.isFinite(season) && Number.isFinite(number);
+    const hasNumbers = episodes.size === 1 && Number.isFinite(season) && Number.isFinite(number);
     let subtitle = '';
     if (episodes.size > 1) {
-      subtitle = `${episodes.size} new episodes`;
+      // "+" when the history walk stopped early, so the count is a floor.
+      subtitle = `${episodes.size}${truncated ? '+' : ''} new episodes`;
     } else if (hasNumbers) {
       subtitle = `S${pad2(season)}E${pad2(number)}${ep.title ? ` / ${ep.title}` : ''}`;
     }
@@ -172,7 +222,7 @@ async function fetchSonarrRecent({ config, fetchImpl, cutoff, now }) {
       section: 'recently_added',
       type: 'tv',
       typeLabel: 'TV',
-      title: series.title || rec.sourceTitle || 'Untitled Series',
+      title: series.title || entry.sourceTitle || 'Untitled Series',
       subtitle,
       year: series.year || null,
       contentRating: series.certification || '',
