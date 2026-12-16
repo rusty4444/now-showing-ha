@@ -71,6 +71,14 @@ export const OVERLAY_COMING_SOON_SECRET_KEYS = [
   'sonarrApiKey',
 ];
 
+export const OVERLAY_RECENTLY_ADDED_KEYS = [
+  'title',
+  'source',
+  'moviesCount',
+  'showsCount',
+  'maxAgeDays',
+];
+
 export const OVERLAY_TMDB_KEYS = ['region'];
 export const OVERLAY_TMDB_SECRET_KEYS = ['apiKey'];
 
@@ -161,6 +169,7 @@ export function applyOverlay(baseConfig, overlay) {
   out.comingSoon = { ...(baseConfig.comingSoon || {}) };
   out.comingSoon.tmdb = { ...((baseConfig.comingSoon && baseConfig.comingSoon.tmdb) || {}) };
   out.visual = { ...(baseConfig.visual || {}) };
+  out.recentlyAdded = { ...(baseConfig.recentlyAdded || {}) };
 
   const overrideString = (target, src, key) => {
     const v = src[key];
@@ -195,6 +204,12 @@ export function applyOverlay(baseConfig, overlay) {
   const tmdb = (cs.tmdb) || {};
   for (const k of OVERLAY_TMDB_KEYS) overrideString(out.comingSoon.tmdb, tmdb, k);
   for (const k of OVERLAY_TMDB_SECRET_KEYS) overrideString(out.comingSoon.tmdb, tmdb, k);
+
+  const ra = overlay.recentlyAdded || {};
+  for (const k of OVERLAY_RECENTLY_ADDED_KEYS) {
+    if (['moviesCount', 'showsCount', 'maxAgeDays'].includes(k)) overrideNumber(out.recentlyAdded, ra, k);
+    else overrideString(out.recentlyAdded, ra, k);
+  }
 
   const v = overlay.visual || {};
   for (const k of OVERLAY_VISUAL_KEYS) {

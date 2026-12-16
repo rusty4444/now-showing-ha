@@ -87,15 +87,20 @@ async function fetchRadarrItems({ config, fetchImpl, start, end, now, tmdbCache,
       const id = item.id || item.movieId || '';
       const genres = Array.isArray(item.genres) ? item.genres.filter(Boolean).join(' / ') : '';
       const { releaseDate, releaseType } = picked;
+      const releaseKind = picked.releaseKind || (releaseType === 'cinema' ? 'cinema' : 'home');
       const baseLabel = formatReleaseDate(releaseDate);
       const releaseLabel = releaseType === 'cinema' && baseLabel ? `In cinemas: ${baseLabel}` : baseLabel;
       return {
+        section: 'coming_soon',
         type: 'movie',
         typeLabel: 'Movie',
         title: item.title || 'Untitled Movie',
         subtitle: [item.year, genres].filter(Boolean).join(' / '),
         releaseDate,
         releaseType,
+        // Finer-grained than releaseType: digital | physical | cinema | home
+        // ('home' when TMDB/Radarr can't tell which home format it is).
+        releaseKind,
         countdown: formatCountdown(releaseDate, now),
         releaseLabel,
         overview: item.overview || '',
@@ -149,12 +154,19 @@ async function maybeEnrichWithTmdb({
   };
 
   // Pick the earliest qualifying home date from TMDB.
-  const homeCandidates = [tmdbDates.digital, tmdbDates.physical]
-    .map(inWindowRaw)
-    .filter(Boolean)
-    .sort();
+  const homeCandidates = [
+    { raw: inWindowRaw(tmdbDates.digital), kind: 'digital' },
+    { raw: inWindowRaw(tmdbDates.physical), kind: 'physical' },
+  ]
+    .filter(c => c.raw)
+    .sort((a, b) => (a.raw < b.raw ? -1 : a.raw > b.raw ? 1 : 0));
   if (homeCandidates.length) {
-    return { releaseDate: homeCandidates[0], releaseType: 'home', source: 'tmdb' };
+    return {
+      releaseDate: homeCandidates[0].raw,
+      releaseType: 'home',
+      releaseKind: homeCandidates[0].kind,
+      source: 'tmdb',
+    };
   }
 
   // No home date anywhere. If Radarr already supplied a cinema fallback,
@@ -167,7 +179,7 @@ async function maybeEnrichWithTmdb({
 
   const cinema = inWindowRaw(tmdbDates.theatrical);
   if (cinema) {
-    return { releaseDate: cinema, releaseType: 'cinema', source: 'tmdb' };
+    return { releaseDate: cinema, releaseType: 'cinema', releaseKind: 'cinema', source: 'tmdb' };
   }
   return null;
 }
@@ -198,12 +210,12 @@ function pickRadarrReleaseDate(item, start, end, includeCinema = true) {
     return Number.isFinite(ts) && ts >= startMs && ts <= endMs ? ts : null;
   };
   const homeCandidates = [
-    { raw: item.digitalRelease, ts: inWindow(item.digitalRelease) },
-    { raw: item.physicalRelease, ts: inWindow(item.physicalRelease) },
+    { raw: item.digitalRelease, ts: inWindow(item.digitalRelease), kind: 'digital' },
+    { raw: item.physicalRelease, ts: inWindow(item.physicalRelease), kind: 'physical' },
   ].filter(c => c.ts !== null);
   if (homeCandidates.length) {
     homeCandidates.sort((a, b) => a.ts - b.ts);
-    return { releaseDate: homeCandidates[0].raw, releaseType: 'home' };
+    return { releaseDate: homeCandidates[0].raw, releaseType: 'home', releaseKind: homeCandidates[0].kind };
   }
   // #100 — when cinema inclusion is disabled, drop the item rather than
   // falling back to inCinemas. monitored / hasFile / lookahead filtering
@@ -211,7 +223,7 @@ function pickRadarrReleaseDate(item, start, end, includeCinema = true) {
   if (!includeCinema) return null;
   const cinemaTs = inWindow(item.inCinemas);
   if (cinemaTs !== null) {
-    return { releaseDate: item.inCinemas, releaseType: 'cinema' };
+    return { releaseDate: item.inCinemas, releaseType: 'cinema', releaseKind: 'cinema' };
   }
   return null;
 }
@@ -249,12 +261,14 @@ async function fetchSonarrItems({ config, fetchImpl, start, end, now }) {
       const episodeLabel = `S${season}E${episode}${item.title ? ` / ${item.title}` : ''}`;
       const releaseDate = item.airDate || (item.airDateUtc ? item.airDateUtc.split('T')[0] : '');
       return {
+        section: 'coming_soon',
         type: 'tv',
         typeLabel: 'TV',
         title: series.title || item.title || 'Untitled Series',
         subtitle: episodeLabel,
         releaseDate,
         releaseType: 'air',
+        releaseKind: 'air',
         countdown: formatCountdown(releaseDate, now),
         releaseLabel: formatReleaseDate(releaseDate),
         overview: item.overview || '',

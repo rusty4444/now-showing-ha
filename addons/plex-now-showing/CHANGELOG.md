@@ -1,7 +1,51 @@
 # Changelog
 
-All notable changes to the Now Showing add-on will be documented here.
-The project follows [Semantic Versioning](https://semver.org/).
+All notable changes to the Showtime add-on (formerly Now Showing) will be
+documented here. The project follows [Semantic Versioning](https://semver.org/).
+
+## 3.0.0 - 2026-12-17
+
+Now Showing is now **Showtime**: Now Showing, Recently Added and Coming Soon in
+one add-on (#134). The add-on slug, image name and kiosk URL are unchanged, so
+2.x installs update in place and keep their settings. Nothing changes on screen
+until you pick a new display mode.
+
+### Added
+- **Showtime display mode** (`display_mode: showtime`). Shows Now Showing while
+  something is playing. The rest of the time it rotates Recently Added and
+  Coming Soon posters, and the marquee changes to match the poster. Playback
+  takes over within a second and the rotation resumes when it stops. With no
+  Radarr, Sonarr or Plex details it behaves exactly like `now_showing`.
+- **Recently Added** (`display_mode: recently_added`, and half of Showtime).
+  The newest movies and shows in your library, from Radarr/Sonarr import
+  history (the same details Coming Soon uses) or from Plex. Shows alternate
+  with movies, each show appears once with its own poster, and several new
+  episodes collapse into "3 new episodes". New options:
+  `recently_added_title`, `recently_added_source`,
+  `recently_added_movies_count`, `recently_added_shows_count`,
+  `recently_added_max_age_days`.
+- **Badges on rotation posters.** A green badge says when ("Added yesterday",
+  "In 5 days · 21 Dec") and a blue badge says how ("Digital", "Blu-ray",
+  "In cinemas", "New episode").
+- New endpoints `GET /api/recently-added` and `GET /api/showtime`, and a
+  `/showtime` alias for the kiosk page. `/now_showing.html` still works.
+- The next poster is preloaded, so rotation crossfades do not wait on the
+  network.
+
+### Changed
+- The add-on, sidebar panel and setup screen are now named Showtime.
+- Coming Soon items report whether the date is a digital, physical or cinema
+  release (`releaseKind`).
+- Saving the setup overlay refreshes the Coming Soon and Recently Added feeds
+  straight away instead of after the cache expires (up to 15 minutes before).
+- A long marquee title now shrinks to fit instead of overflowing.
+- If Radarr or Sonarr is briefly unreachable the kiosk keeps rotating the
+  posters it already has.
+
+### Fixed
+- In `coming_soon` mode a playback start or stop pushed from Home Assistant
+  could replace the Coming Soon poster with the playing title, or blank it,
+  until the next rotation tick.
 
 ## 2.3.13 - 2026-12-15
 

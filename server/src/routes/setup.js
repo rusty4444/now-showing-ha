@@ -25,12 +25,15 @@ import {
   OVERLAY_TOP_KEYS, OVERLAY_TOP_SECRET_KEYS,
   OVERLAY_COMING_SOON_KEYS, OVERLAY_COMING_SOON_SECRET_KEYS,
   OVERLAY_TMDB_KEYS, OVERLAY_TMDB_SECRET_KEYS,
+  OVERLAY_RECENTLY_ADDED_KEYS,
   OVERLAY_VISUAL_KEYS,
   applyOverlay,
 } from '../overlayStore.js';
+import { hasRecentlyAddedSource } from '../recentlyAdded.js';
 
 // Whitelisted enum values — match config.js.
-const DISPLAY_MODES = ['now_showing', 'coming_soon'];
+const DISPLAY_MODES = ['now_showing', 'coming_soon', 'recently_added', 'showtime'];
+const RECENTLY_ADDED_SOURCES = ['auto', 'arr', 'plex'];
 const BACKENDS = ['plex', 'jellyfin', 'emby', 'kodi', 'apple_tv', 'streaming', 'kaleidescape'];
 const IMAGE_TYPES = ['poster', 'fanart'];
 const INFO_PANEL_MODES = ['on_tap', 'on_pause', 'always'];
@@ -219,6 +222,42 @@ export function sanitizeOverlayInput(body) {
     }
   }
 
+  // Recently Added
+  if (body.recentlyAdded && typeof body.recentlyAdded === 'object') {
+    const ra = body.recentlyAdded;
+    out.recentlyAdded = {};
+    for (const k of OVERLAY_RECENTLY_ADDED_KEYS) {
+      if (!(k in ra)) continue;
+      const raw = ra[k];
+      switch (k) {
+        case 'title': {
+          const s = asString(raw, 256);
+          if (s !== null) out.recentlyAdded[k] = s;
+          break;
+        }
+        case 'source': {
+          const s = asString(raw);
+          if (s && !RECENTLY_ADDED_SOURCES.includes(s)) { errors.push('recentlyAdded_source_invalid'); break; }
+          if (s !== null) out.recentlyAdded[k] = s;
+          break;
+        }
+        case 'moviesCount':
+        case 'showsCount': {
+          const n = clampInt(raw, 0, 50);
+          if (n === null) { errors.push(`recentlyAdded_${k}_invalid`); break; }
+          out.recentlyAdded[k] = n;
+          break;
+        }
+        case 'maxAgeDays': {
+          const n = clampInt(raw, 1, 365);
+          if (n === null) { errors.push(`recentlyAdded_${k}_invalid`); break; }
+          out.recentlyAdded[k] = n;
+          break;
+        }
+      }
+    }
+  }
+
   // Visual
   if (body.visual && typeof body.visual === 'object') {
     const v = body.visual;
@@ -393,6 +432,16 @@ export function mergeOverlay(existing = {}, incoming = {}) {
     }
   }
 
+  if (incoming.recentlyAdded) {
+    out.recentlyAdded = { ...(out.recentlyAdded || {}) };
+    for (const k of OVERLAY_RECENTLY_ADDED_KEYS) {
+      if (!(k in incoming.recentlyAdded)) continue;
+      const v = incoming.recentlyAdded[k];
+      if (typeof v === 'string' && v === '') delete out.recentlyAdded[k];
+      else out.recentlyAdded[k] = v;
+    }
+  }
+
   if (incoming.visual) {
     out.visual = { ...(out.visual || {}) };
     for (const k of OVERLAY_VISUAL_KEYS) {
@@ -452,6 +501,14 @@ export function effectiveSetupView(config) {
         apiKeySet: !!config.comingSoon?.tmdb?.apiKey,
         region: config.comingSoon?.tmdb?.region || 'AU',
       },
+    },
+    recentlyAdded: {
+      title: config.recentlyAdded?.title || 'Recently Added',
+      source: config.recentlyAdded?.source || 'auto',
+      enabled: hasRecentlyAddedSource(config),
+      moviesCount: config.recentlyAdded?.moviesCount ?? 5,
+      showsCount: config.recentlyAdded?.showsCount ?? 5,
+      maxAgeDays: config.recentlyAdded?.maxAgeDays ?? 30,
     },
     visual: {
       progressBar: !!config.visual?.progressBar,
@@ -530,7 +587,7 @@ function mutateInPlace(target, next) {
   for (const k of Object.keys(next.visual || {})) target.visual[k] = next.visual[k];
 }
 
-export function setupRoute({ baseConfig, liveConfig, store, eventBus }) {
+export function setupRoute({ baseConfig, liveConfig, store, eventBus, feedCache = null }) {
   const r = Router();
 
   r.get('/api/setup', (_req, res) => {
@@ -549,6 +606,9 @@ export function setupRoute({ baseConfig, liveConfig, store, eventBus }) {
       store.write(merged);
       const effective = applyOverlay(baseConfig, merged);
       mutateInPlace(liveConfig, effective);
+      // Feed settings may have changed; drop cached Coming Soon / Recently
+      // Added payloads so the kiosk sees them on its next fetch.
+      if (feedCache) feedCache.invalidate();
       const view = effectiveSetupView(liveConfig);
       if (eventBus) eventBus.broadcast({ type: 'config_changed', config: view });
       return res.json(view);
@@ -563,6 +623,9 @@ export function setupRoute({ baseConfig, liveConfig, store, eventBus }) {
       store.clear();
       const effective = applyOverlay(baseConfig, {});
       mutateInPlace(liveConfig, effective);
+      // Feed settings may have changed; drop cached Coming Soon / Recently
+      // Added payloads so the kiosk sees them on its next fetch.
+      if (feedCache) feedCache.invalidate();
       const view = effectiveSetupView(liveConfig);
       if (eventBus) eventBus.broadcast({ type: 'config_changed', config: view });
       return res.json(view);

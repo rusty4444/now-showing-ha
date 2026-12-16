@@ -1,8 +1,25 @@
-# Now Showing - Home Assistant Add-on
+# Showtime - Home Assistant Add-on
 
-Cinema-style now-playing and coming-soon kiosk for Home Assistant, installed
-straight from the Home Assistant add-on store. One click, no long-lived access
-token, no Docker command line.
+Cinema-style kiosk for Home Assistant: Now Showing, Recently Added and Coming
+Soon in one add-on, installed straight from the add-on store. One click, no
+long-lived access token, no Docker command line.
+
+Showtime was called Now Showing before 3.0. Existing installs update in place.
+
+## What's new in 3.0.0
+
+- **Showtime mode** — set `display_mode: showtime` and one kiosk does all
+  three. It shows Now Showing while something plays, and rotates Recently
+  Added and Coming Soon posters the rest of the time. The marquee changes to
+  match the poster on screen.
+- **Recently Added** — the newest movies and shows in your library, from
+  Radarr/Sonarr import history or from Plex. Also available on its own with
+  `display_mode: recently_added`.
+- **Badges** — rotation posters carry a green "when" badge ("Added yesterday",
+  "In 5 days · 21 Dec") and a blue "how" badge ("Digital", "Blu-ray",
+  "In cinemas", "New episode").
+- **Nothing changes until you opt in** — the slug, image, kiosk URL and your
+  saved settings are untouched, and the default mode is still `now_showing`.
 
 ## What's new in 2.3.13
 
@@ -196,11 +213,13 @@ token, no Docker command line.
 
 This add-on wraps the unified Node 20 server (`../../server/`) and serves:
 
-- `/now_showing.html` - the kiosk UI (opens via Ingress or on port `8099`)
+- `/now_showing.html` (also `/showtime`) - the kiosk UI (opens via Ingress or on port `8099`)
 - `/api/state` - normalised now-playing payload (no HA token in the browser)
 - `/api/media-info/:ratingKey` - Plex metadata proxy when `backend: plex`
 - `/api/artwork` - same-origin artwork proxy
 - `/api/coming-soon` - Radarr/Sonarr upcoming-release payload
+- `/api/recently-added` - newest library arrivals (Radarr/Sonarr history or Plex)
+- `/api/showtime` - Recently Added and Coming Soon mixed into one rotation
 - `/healthz` - liveness probe
 
 Supervisor injects `SUPERVISOR_TOKEN`, so the add-on talks to Home Assistant
@@ -213,7 +232,7 @@ it is:
 
 1. Settings -> Add-ons -> Add-on store -> ... -> Repositories
 2. Paste `https://github.com/rusty4444/now-showing-ha`
-3. Install **Now Showing**
+3. Install **Showtime**
 4. Start it, then click **Open Web UI**
 
 ## Documentation

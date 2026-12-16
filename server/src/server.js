@@ -28,6 +28,7 @@ import { artworkRoute } from './routes/artwork.js';
 import { plexArtRoute } from './routes/plexArt.js';
 import { nightModeRoute } from './routes/nightMode.js';
 import { comingSoonRoute } from './routes/comingSoon.js';
+import { showtimeRoute } from './routes/showtime.js';
 import { setupRoute } from './routes/setup.js';
 import { createOverlayStore, applyOverlay } from './overlayStore.js';
 
@@ -59,6 +60,7 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
       config.comingSoon = { ...(merged.comingSoon || {}) };
       config.comingSoon.tmdb = { ...((merged.comingSoon && merged.comingSoon.tmdb) || {}) };
       config.visual = { ...(merged.visual || {}) };
+      config.recentlyAdded = { ...(merged.recentlyAdded || {}) };
     }
   } catch (err) {
     console.warn(`[overlay] failed to apply persisted overlay: ${err.message}`);
@@ -102,14 +104,21 @@ export function createApp({ config, haClient, overlayStore, baseConfig }) {
   app.use(rootRoute({ config, version: pkg.version }));
   app.use(healthzRoute({ config, version: pkg.version }));
   app.use(configRoute({ config }));
-  app.use(setupRoute({ baseConfig: baseline, liveConfig: config, store, eventBus }));
+  app.use(setupRoute({ baseConfig: baseline, liveConfig: config, store, eventBus, feedCache: comingSoonCache }));
   app.use(stateRoute({ haClient, cache: stateCache, config }));
   app.use(mediaInfoRoute({ cache: mediaInfoCache, config }));
   app.use(artworkRoute({ config }));
   app.use(plexArtRoute({ config }));
   app.use(nightModeRoute({ haClient, config }));
   app.use(comingSoonRoute({ cache: comingSoonCache, tmdbCache, config }));
+  app.use(showtimeRoute({ cache: comingSoonCache, tmdbCache, config }));
   app.get('/api/events', eventBus.eventsRoute);
+
+  // Friendly alias for the kiosk page (the file keeps its historical name so
+  // existing kiosk URLs and Fully Kiosk switcher targets keep working).
+  app.get(['/showtime', '/showtime.html'], (_req, res) => {
+    res.sendFile('now_showing.html', { root: config.staticDir, maxAge: '5m' });
+  });
 
   // Static HTML last so /api/* wins on overlap.
   app.use(express.static(config.staticDir, {
@@ -143,6 +152,7 @@ if (isDirectRun) {
   envConfig.comingSoon = { ...(effective.comingSoon || {}) };
   envConfig.comingSoon.tmdb = { ...((effective.comingSoon && effective.comingSoon.tmdb) || {}) };
   envConfig.visual = { ...(effective.visual || {}) };
+  envConfig.recentlyAdded = { ...(effective.recentlyAdded || {}) };
   const config = envConfig;
   const errors = validateRuntime(config);
   if (errors.length > 0) {

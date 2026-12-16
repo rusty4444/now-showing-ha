@@ -1,4 +1,4 @@
-# Plex Now Showing — Docker Compose install
+# Showtime (formerly Now Showing) — Docker Compose install
 
 For **HA Container** users (or anyone on plain Docker). Same image as the HA
 add-on, just self-hosted. If you're on HA OS or Supervised, use the add-on

@@ -5,8 +5,9 @@ configuration:
   display_mode:
     name: Display mode
     description: >-
-      Choose "now_showing" for live media playback or "coming_soon" for a
-      Radarr/Sonarr upcoming-release screensaver.
+      "showtime" shows Now Showing while something plays and rotates Recently
+      Added and Coming Soon posters the rest of the time. "now_showing",
+      "recently_added" and "coming_soon" each show one of the three on its own.
   backend:
     name: Backend
     description: >-
@@ -60,7 +61,25 @@ configuration:
     description: Server-side cache window for /api/coming-soon.
   coming_soon_title:
     name: Coming Soon title
-    description: Marquee text shown when Display mode is coming_soon.
+    description: Marquee text shown over Coming Soon posters.
+  recently_added_title:
+    name: Recently Added title
+    description: Marquee text shown over Recently Added posters.
+  recently_added_source:
+    name: Recently Added source
+    description: >-
+      Where new arrivals come from. "auto" uses Radarr/Sonarr import history
+      when either is configured, otherwise Plex (Plex URL and token).
+      "arr" or "plex" forces one.
+  recently_added_movies_count:
+    name: Recently Added movies
+    description: Maximum number of recently added movies in the rotation.
+  recently_added_shows_count:
+    name: Recently Added shows
+    description: Maximum number of recently added shows in the rotation.
+  recently_added_max_age_days:
+    name: Recently Added window (days)
+    description: Only titles that arrived within this many days are shown.
   radarr_url:
     name: Radarr URL
     description: Base URL of your Radarr server, e.g. http://radarr.local:7878.

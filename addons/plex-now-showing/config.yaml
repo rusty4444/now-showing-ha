@@ -1,5 +1,9 @@
 ---
-# Home Assistant add-on manifest for Now Showing (V2).
+# Home Assistant add-on manifest for Showtime (formerly Now Showing).
+#
+# The slug and image name keep their original values on purpose: changing
+# either would turn the 3.0 upgrade into an uninstall/reinstall for every
+# existing user.
 #
 # Wraps the unified Node 20 server (../server/) so HA OS / Supervised users
 # install this with one click from the add-on store. No user-created long-
@@ -8,10 +12,10 @@
 #
 # Docs on each field: https://developers.home-assistant.io/docs/add-ons/configuration
 
-name: Now Showing
-version: "2.3.13"
+name: Showtime
+version: "3.0.0"
 slug: plex_now_showing
-description: Cinema-style now-playing and coming-soon kiosk for Home Assistant.
+description: Cinema-style kiosk - Now Showing, Recently Added and Coming Soon in one add-on.
 url: https://github.com/rusty4444/now-showing-ha
 arch:
   - amd64
@@ -29,7 +33,7 @@ ingress: true
 ingress_port: 8099
 ingress_entry: /now_showing.html
 panel_icon: mdi:theater
-panel_title: Now Showing
+panel_title: Showtime
 ports:
   # Direct access for Fully Kiosk / other tablets that can't use ingress.
   # Leaving it empty in options.json disables the host port; users only need
@@ -69,6 +73,13 @@ options:
   # eligibility/display fallbacks). Set false to suppress cinema-only entries
   # entirely; digital and physical home releases are unaffected.
   coming_soon_include_cinema_releases: true
+  # Recently Added (3.0). Shares the Radarr/Sonarr details above; "auto"
+  # uses their import history when configured, otherwise Plex.
+  recently_added_title: Recently Added
+  recently_added_source: auto
+  recently_added_movies_count: 5
+  recently_added_shows_count: 5
+  recently_added_max_age_days: 30
   # Optional TMDB enrichment (#91) — fills in digital/physical/theatrical
   # release dates Radarr's calendar doesn't have. Disabled by default; leave
   # tmdb_api_key blank to keep Coming Soon fully Radarr-driven.
@@ -114,7 +125,7 @@ options:
   visual_corner_radius_px: 0
   log_level: info
 schema:
-  display_mode: "list(now_showing|coming_soon)"
+  display_mode: "list(now_showing|showtime|recently_added|coming_soon)"
   backend: "list(plex|jellyfin|emby|kodi|apple_tv|streaming|kaleidescape)"
   player: "str?"
   plex_url: "str?"
@@ -139,6 +150,11 @@ schema:
   coming_soon_lookahead_days: "int(1,365)"
   coming_soon_image_type: "list(poster|fanart)"
   coming_soon_include_cinema_releases: "bool"
+  recently_added_title: "str?"
+  recently_added_source: "list(auto|arr|plex)?"
+  recently_added_movies_count: "int(0,50)?"
+  recently_added_shows_count: "int(0,50)?"
+  recently_added_max_age_days: "int(1,365)?"
   tmdb_api_key: "password?"
   tmdb_region: "match(^[A-Za-z]{2}$)?"
   tmdb_ttl_ms: "int(10000,86400000)"

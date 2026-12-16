@@ -1,7 +1,7 @@
 #!/usr/bin/with-contenv bashio
 # shellcheck shell=bash
 # ==============================================================================
-# Now Showing add-on — service runner.
+# Showtime add-on (formerly Now Showing) — service runner.
 #
 # Reads /data/options.json via bashio and forwards each option into the
 # environment the Node server expects (see server/src/config.js for the
@@ -10,7 +10,7 @@
 
 set -e
 
-bashio::log.info "Starting Now Showing server..."
+bashio::log.info "Starting Showtime server..."
 
 # ---- Home Assistant API (add-on mode) ----
 # SUPERVISOR_TOKEN is injected by Supervisor when hassio_api / homeassistant_api
@@ -55,6 +55,14 @@ export_opt COMING_SOON_IMAGE_TYPE  coming_soon_image_type
 # Cinema/theatrical inclusion toggle (#100). Default true keeps the pre-#100
 # fallback behaviour; setting it false suppresses cinema-only entries.
 export_opt COMING_SOON_INCLUDE_CINEMA_RELEASES coming_soon_include_cinema_releases
+# Recently Added (3.0). Optional in the schema so installs upgraded from 2.x,
+# whose saved options predate these keys, start cleanly; the server applies
+# its own defaults to empty values.
+export_opt RECENTLY_ADDED_TITLE        recently_added_title
+export_opt RECENTLY_ADDED_SOURCE       recently_added_source
+export_opt RECENTLY_ADDED_MOVIES_COUNT recently_added_movies_count
+export_opt RECENTLY_ADDED_SHOWS_COUNT  recently_added_shows_count
+export_opt RECENTLY_ADDED_MAX_AGE_DAYS recently_added_max_age_days
 # TMDB enrichment (#91). All optional; an empty TMDB_API_KEY disables the
 # fallback path completely (no API calls, no warnings).
 export_opt TMDB_API_KEY            tmdb_api_key
@@ -121,6 +129,7 @@ bashio::log.info "Coming Soon cache TTL:    ${COMING_SOON_TTL_MS:-900000}"
 bashio::log.info "Coming Soon title:        ${COMING_SOON_TITLE:-Coming Soon}"
 bashio::log.info "Radarr configured:        $([[ -n "${RADARR_URL}" && -n "${RADARR_API_KEY}" ]] && echo yes || echo no)"
 bashio::log.info "Sonarr configured:        $([[ -n "${SONARR_URL}" && -n "${SONARR_API_KEY}" ]] && echo yes || echo no)"
+bashio::log.info "Recently Added:           source=${RECENTLY_ADDED_SOURCE:-auto}, within ${RECENTLY_ADDED_MAX_AGE_DAYS:-30} days"
 bashio::log.info "TMDB enrichment:          $([[ -n "${TMDB_API_KEY}" ]] && echo "yes (region=${TMDB_REGION:-AU})" || echo no)"
 bashio::log.info "Proxy secret:             $([[ -n "${PROXY_SECRET}" ]] && echo set || echo unset)"
 bashio::log.info "Allowed origins:          ${ALLOWED_ORIGINS:-<any (ingress-only)>}"

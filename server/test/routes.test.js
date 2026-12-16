@@ -157,6 +157,15 @@ test('GET /api/config defaults every visual toggle off', async () => {
           region: 'AU',
         },
       },
+      recentlyAdded: {
+        title: 'Recently Added',
+        source: 'auto',
+        // baseConfig() has Plex configured, so auto resolves to Plex.
+        enabled: true,
+        moviesCount: 5,
+        showsCount: 5,
+        maxAgeDays: 30,
+      },
       visual: {
         progressBar: false,
         ratingsBadges: false,

@@ -1,5 +1,6 @@
 # =============================================================================
-# Plex Now Showing — Docker Compose example (install path B, HA Container).
+# Showtime (formerly Now Showing) — Docker Compose example (install path B,
+# HA Container).
 #
 # For folks running Home Assistant Container (plain Docker) rather than HA OS
 # or Supervised. Same image as the HA add-on, just without Supervisor; you
@@ -43,6 +44,23 @@ services:
       PLEX_TOKEN: "${PLEX_TOKEN:-}"
       PLEX_USERNAME: "${PLEX_USERNAME:-}"
       PLEX_PLAYER: "${PLEX_PLAYER:-}"
+
+      # ---- Display mode (3.0) ----
+      # showtime        Now Showing while something plays, otherwise a
+      #                 Recently Added + Coming Soon rotation
+      # now_showing | recently_added | coming_soon   one of the three alone
+      DISPLAY_MODE: "${DISPLAY_MODE:-now_showing}"
+
+      # ---- Radarr / Sonarr (optional; Recently Added + Coming Soon) ----
+      RADARR_URL: "${RADARR_URL:-}"
+      RADARR_API_KEY: "${RADARR_API_KEY:-}"
+      SONARR_URL: "${SONARR_URL:-}"
+      SONARR_API_KEY: "${SONARR_API_KEY:-}"
+      COMING_SOON_CYCLE_INTERVAL: "${COMING_SOON_CYCLE_INTERVAL:-8}"
+      COMING_SOON_LOOKAHEAD_DAYS: "${COMING_SOON_LOOKAHEAD_DAYS:-90}"
+      # auto = Radarr/Sonarr import history when configured, otherwise Plex.
+      RECENTLY_ADDED_SOURCE: "${RECENTLY_ADDED_SOURCE:-auto}"
+      RECENTLY_ADDED_MAX_AGE_DAYS: "${RECENTLY_ADDED_MAX_AGE_DAYS:-30}"
 
       # ---- Display / behaviour ----
       LANDSCAPE: "${LANDSCAPE:-false}"

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Now Showing</title>
+  <title>Showtime</title>
   <!-- Self-hosted woff2 (#40). Falls back to Google Fonts if CDN is unreachable. -->
   <style>
 /* vietnamese */
@@ -834,6 +834,29 @@
       justify-content: center;
       z-index: 4;
     }
+
+    /* Showtime rotation badges: when (green) and how (blue). */
+    .rotation-badges {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .rotation-badges.visible { display: flex; }
+    .rotation-badge {
+      font-family: 'Inter', sans-serif;
+      font-size: clamp(0.8rem, 1.9vw, 1.1rem);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      padding: 0.5em 0.8em;
+      border-radius: 999px;
+      color: #fff;
+      white-space: nowrap;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+    .rotation-badge.when { background: #1f9d55; }
+    .rotation-badge.how { background: #2563eb; }
 
     .marquee-text h1 {
       font-family: var(--marquee-font-family);
@@ -2117,7 +2140,7 @@
   <!-- SETUP OVERLAY (#setup) -->
   <div class="setup-overlay" id="setupOverlay">
     <form class="setup-card" id="setupForm" autocomplete="off" onsubmit="return false;">
-      <h1>Now Showing &mdash; Setup</h1>
+      <h1>Showtime &mdash; Setup</h1>
       <div class="setup-sub" id="setupSub">Values are saved to this device's localStorage. Nothing is sent anywhere else.</div>
 
       <!--
@@ -2155,7 +2178,7 @@
                   border:1px solid #6b5520;background:#221a08;color:#e6d8a6;
                   font-size:0.85rem;line-height:1.4;">
         <strong style="color:var(--accent-light);display:block;margin-bottom:4px;">
-          Settings are managed by the Now Showing add-on
+          Settings are managed by the Showtime add-on
         </strong>
         <span id="setupServerBannerText">
           Connection, Coming Soon, and Plex metadata values come from the
@@ -2192,9 +2215,11 @@
           <label for="cfgDisplayMode">Display Mode</label>
           <select id="cfgDisplayMode" autocomplete="off">
             <option value="now_showing">Now Showing</option>
+            <option value="showtime">Showtime (all three)</option>
+            <option value="recently_added">Recently Added</option>
             <option value="coming_soon">Coming Soon</option>
           </select>
-          <div class="hint">Now Showing watches active media players. Coming Soon uses Radarr/Sonarr.</div>
+          <div class="hint">Showtime shows Now Showing while something plays, and rotates Recently Added and Coming Soon posters the rest of the time. The other modes show one of the three on its own.</div>
         </div>
 
         <div class="setup-section-title" id="cfgPlayersSectionTitle">Players</div>
@@ -2232,8 +2257,41 @@
           <div class="hint">Filters Plex playback to only your sessions when no player is pinned.</div>
         </div>
 
+        <details class="setup-advanced" id="cfgRecentlyAddedDetails">
+          <summary>Recently Added</summary>
+
+          <div class="setup-field-grid" style="margin-top:10px;">
+            <div class="setup-field">
+              <label for="cfgRecentlyAddedTitle">Marquee Text</label>
+              <input id="cfgRecentlyAddedTitle" type="text" placeholder="Recently Added" autocomplete="off">
+            </div>
+            <div class="setup-field">
+              <label for="cfgRecentlyAddedSource">Source</label>
+              <select id="cfgRecentlyAddedSource" autocomplete="off">
+                <option value="auto">Automatic</option>
+                <option value="arr">Radarr / Sonarr</option>
+                <option value="plex">Plex</option>
+              </select>
+              <div class="hint">Automatic uses Radarr/Sonarr import history when configured below, otherwise Plex.</div>
+            </div>
+            <div class="setup-field">
+              <label for="cfgRecentlyAddedMoviesCount">Movies</label>
+              <input id="cfgRecentlyAddedMoviesCount" type="number" min="0" max="50" step="1" inputmode="numeric" autocomplete="off">
+            </div>
+            <div class="setup-field">
+              <label for="cfgRecentlyAddedShowsCount">Shows</label>
+              <input id="cfgRecentlyAddedShowsCount" type="number" min="0" max="50" step="1" inputmode="numeric" autocomplete="off">
+            </div>
+            <div class="setup-field">
+              <label for="cfgRecentlyAddedMaxAgeDays">Added Within (days)</label>
+              <input id="cfgRecentlyAddedMaxAgeDays" type="number" min="1" max="365" step="1" inputmode="numeric" autocomplete="off">
+              <div class="hint">Only titles that arrived in this many days are shown. Default 30.</div>
+            </div>
+          </div>
+        </details>
+
         <details class="setup-advanced" id="cfgComingSoonDetails">
-          <summary>Coming Soon sources</summary>
+          <summary>Coming Soon and Radarr / Sonarr</summary>
 
           <div class="setup-field-grid" style="margin-top:10px;">
             <div class="setup-field">
@@ -2690,6 +2748,7 @@
       <div class="poster-title" id="posterTitle" style="display:none;">
         <h2 id="titleText"></h2>
         <div class="subtitle" id="subtitleText"></div>
+        <div class="rotation-badges" id="rotationBadges"></div>
       </div>
 
       <!-- MEDIA INFO (bottom-right) -->
@@ -2839,7 +2898,14 @@
       const v = String(value || '').trim().toLowerCase();
       return BACKENDS.includes(v) ? v : 'plex';
     }
-    const DISPLAY_MODES = ['now_showing', 'coming_soon'];
+    const DISPLAY_MODES = ['now_showing', 'coming_soon', 'recently_added', 'showtime'];
+    // Rotation-only modes never look at playback. Showtime does both.
+    function isRotationMode(mode = DISPLAY_MODE) {
+      return mode === 'coming_soon' || mode === 'recently_added';
+    }
+    function usesRotation(mode = DISPLAY_MODE) {
+      return isRotationMode(mode) || mode === 'showtime';
+    }
     function readDisplayMode(value) {
       const v = String(value || '').trim().toLowerCase().replace(/-/g, '_');
       return DISPLAY_MODES.includes(v) ? v : 'now_showing';
@@ -2872,6 +2938,10 @@
       // #100 — cinema/theatrical inclusion. Default true preserves the
       // pre-#100 fallback behaviour so existing installs see no change.
       includeCinemaReleases: readBool('comingSoonIncludeCinemaReleases', true),
+    };
+
+    const RECENTLY_ADDED = {
+      title: readConfig('recentlyAddedTitle', { aliases: ['recently_added_title'], defaultValue: 'Recently Added' }),
     };
 
     // ===== SERVER MODE DETECTION =====
@@ -3038,6 +3108,9 @@
       if (!body || typeof body !== 'object') return;
       if (body.backend) ACTIVE_BACKEND = readBackend(body.backend);
       if (body.displayMode) DISPLAY_MODE = readDisplayMode(body.displayMode);
+      if (body.recentlyAdded && typeof body.recentlyAdded.title === 'string') {
+        RECENTLY_ADDED.title = body.recentlyAdded.title || 'Recently Added';
+      }
       if (body.comingSoon) {
         const cs = body.comingSoon;
         if (typeof cs.title === 'string') COMING_SOON.title = cs.title || 'Coming Soon';
@@ -3337,6 +3410,11 @@
       ['plexUrl', 'cfgPlexUrl', ''],
       ['plexToken', 'cfgPlexToken', ''],
       ['comingSoonTitle', 'cfgComingSoonTitle', 'Coming Soon'],
+      ['recentlyAddedTitle', 'cfgRecentlyAddedTitle', 'Recently Added'],
+      ['recentlyAddedSource', 'cfgRecentlyAddedSource', 'auto'],
+      ['recentlyAddedMoviesCount', 'cfgRecentlyAddedMoviesCount', '5'],
+      ['recentlyAddedShowsCount', 'cfgRecentlyAddedShowsCount', '5'],
+      ['recentlyAddedMaxAgeDays', 'cfgRecentlyAddedMaxAgeDays', '30'],
       ['radarrUrl', 'cfgRadarrUrl', ''],
       ['radarrApiKey', 'cfgRadarrApiKey', ''],
       ['sonarrUrl', 'cfgSonarrUrl', ''],
@@ -3399,6 +3477,9 @@
       visualBulbSizePx: { min: 12, max: 48, fallback: 28, float: false },
       switcherIntervalMs: { min: 1000, max: 60000, fallback: 5000, float: false },
       comingSoonMoviesCount: { min: 0, max: 50, fallback: 5, float: false },
+      recentlyAddedMoviesCount: { min: 0, max: 50, fallback: 5, float: false },
+      recentlyAddedShowsCount: { min: 0, max: 50, fallback: 5, float: false },
+      recentlyAddedMaxAgeDays: { min: 1, max: 365, fallback: 30, float: false },
       comingSoonShowsCount: { min: 0, max: 50, fallback: 5, float: false },
       comingSoonCycleInterval: { min: 2, max: 300, fallback: 8, float: false },
       comingSoonDaysOffset: { min: 0, max: 365, fallback: 0, float: false },
@@ -3680,6 +3761,12 @@
       fillFromServer('cfgPlexUrl', plex2.url);
       fillFromServer('cfgPlexUsername', plex2.username);
       fillFromServer('cfgComingSoonTitle', cs2.title);
+      const ra2 = body.recentlyAdded || {};
+      fillFromServer('cfgRecentlyAddedTitle', ra2.title);
+      fillFromServer('cfgRecentlyAddedSource', ra2.source);
+      if (Number.isFinite(ra2.moviesCount)) fillFromServer('cfgRecentlyAddedMoviesCount', ra2.moviesCount);
+      if (Number.isFinite(ra2.showsCount)) fillFromServer('cfgRecentlyAddedShowsCount', ra2.showsCount);
+      if (Number.isFinite(ra2.maxAgeDays)) fillFromServer('cfgRecentlyAddedMaxAgeDays', ra2.maxAgeDays);
       fillFromServer('cfgRadarrUrl', cs2.radarrUrl);
       fillFromServer('cfgSonarrUrl', cs2.sonarrUrl);
       if (Number.isFinite(cs2.moviesCount)) fillFromServer('cfgComingSoonMoviesCount', cs2.moviesCount);
@@ -3728,10 +3815,20 @@
     function syncSetupDisplayModeFields() {
       const mode = readDisplayMode(document.getElementById('cfgDisplayMode')?.value || DISPLAY_MODE);
       const comingSoon = document.getElementById('cfgComingSoonDetails');
-      const isComingSoon = mode === 'coming_soon';
+      // "isComingSoon" here means a rotation-only mode: the player fields
+      // are irrelevant because playback is never shown.
+      const isComingSoon = isRotationMode(mode);
+      const showsSoon = mode === 'coming_soon' || mode === 'showtime';
+      const showsRecent = mode === 'recently_added' || mode === 'showtime';
       if (comingSoon) {
-        comingSoon.style.display = isComingSoon ? '' : 'none';
-        comingSoon.open = isComingSoon;
+        // Recently Added also reads the Radarr/Sonarr details in this block.
+        comingSoon.style.display = (showsSoon || showsRecent) ? '' : 'none';
+        comingSoon.open = mode === 'coming_soon';
+      }
+      const recentlyAdded = document.getElementById('cfgRecentlyAddedDetails');
+      if (recentlyAdded) {
+        recentlyAdded.style.display = showsRecent ? '' : 'none';
+        recentlyAdded.open = mode === 'recently_added';
       }
       for (const id of [
         'cfgPlayersSectionTitle',
@@ -4082,7 +4179,12 @@
       preview.classList.toggle('burn-in-on', burnIn);
 
       const marquee = document.getElementById('setupPreviewMarquee');
-      if (marquee) marquee.textContent = displayMode === 'coming_soon' ? comingSoonTitle.toUpperCase() : 'NOW SHOWING';
+      if (marquee) {
+        const recentTitle = document.getElementById('cfgRecentlyAddedTitle')?.value.trim() || 'RECENTLY ADDED';
+        marquee.textContent = displayMode === 'coming_soon' ? comingSoonTitle.toUpperCase()
+          : displayMode === 'recently_added' ? recentTitle.toUpperCase()
+            : 'NOW SHOWING';
+      }
 
       const caption = document.getElementById('setupPreviewCaption');
       if (caption) {
@@ -4223,7 +4325,7 @@
       // re-entering credentials. Same logic for Radarr/Sonarr in Coming
       // Soon mode: the server's API keys are authoritative.
       const serverManaged = !!SERVER_MODE;
-      if (!serverManaged && !haTok && displayMode !== 'coming_soon') {
+      if (!serverManaged && !haTok && !isRotationMode(displayMode)) {
         setupStatus('HA token is required.', 'err');
         return;
       }
@@ -4342,6 +4444,10 @@
             region: val('cfgTmdbRegion'),
           },
         },
+        recentlyAdded: {
+          title: val('cfgRecentlyAddedTitle'),
+          source: val('cfgRecentlyAddedSource'),
+        },
         visual: {
           progressBar: bool('cfgVisualProgressBar'),
           ratingsBadges: bool('cfgVisualRatingsBadges'),
@@ -4375,6 +4481,9 @@
       setNum(out.comingSoon, 'cycleInterval', 'cfgComingSoonCycleInterval');
       setNum(out.comingSoon, 'daysOffset', 'cfgComingSoonDaysOffset');
       setNum(out.comingSoon, 'lookaheadDays', 'cfgComingSoonLookaheadDays');
+      setNum(out.recentlyAdded, 'moviesCount', 'cfgRecentlyAddedMoviesCount');
+      setNum(out.recentlyAdded, 'showsCount', 'cfgRecentlyAddedShowsCount');
+      setNum(out.recentlyAdded, 'maxAgeDays', 'cfgRecentlyAddedMaxAgeDays');
       setNum(out, 'switcherIntervalMs', 'cfgSwitcherIntervalMs');
       setNum(out.visual, 'bulbSizePx', 'cfgVisualBulbSizePx');
       setNum(out.visual, 'backdropDelayMs', 'cfgVisualBackdropDelayMs');
@@ -4390,7 +4499,7 @@
       // the server-side overlay so a phone can blow away the whole shared
       // setup if the user wants a clean slate. The two confirmations are
       // independent so a user can clear local without touching the server.
-      if (!confirm('Clear all saved Now Showing settings on this device?')) return;
+      if (!confirm('Clear all saved Showtime settings on this device?')) return;
       try {
         for (const [key] of SETUP_VALUE_FIELDS) window.localStorage.removeItem('pns.' + key);
         for (const [key] of SETUP_CHECKBOX_FIELDS) window.localStorage.removeItem('pns.' + key);
@@ -4449,7 +4558,7 @@
         input.addEventListener('input', syncSetupVisualFields);
         input.addEventListener('change', syncSetupVisualFields);
       }
-      for (const id of ['cfgDisplayMode', 'cfgComingSoonTitle']) {
+      for (const id of ['cfgDisplayMode', 'cfgComingSoonTitle', 'cfgRecentlyAddedTitle']) {
         const input = document.getElementById(id);
         if (!input) continue;
         input.addEventListener('input', syncSetupVisualPreview);
@@ -4511,7 +4620,7 @@
       const forceSetup = /(^|&)setup(=|&|$)/.test(window.location.hash.replace(/^#/, ''));
       void serverModeReady.then(() => {
         if (gear && SERVER_MODE) gear.style.display = 'block';
-        if (forceSetup || (!SERVER_MODE && !HA_TOKEN && DISPLAY_MODE !== 'coming_soon')) {
+        if (forceSetup || (!SERVER_MODE && !HA_TOKEN && !isRotationMode())) {
           switchSetupTab('connection');
           populateSetupForm();
           setupVisible(true);
@@ -4525,7 +4634,7 @@
       initSetup();
     }
 
-    if (!HA_TOKEN && DISPLAY_MODE !== 'coming_soon') {
+    if (!HA_TOKEN && !isRotationMode()) {
       console.warn('[plex-now-showing] No HA token configured — opening setup.');
     }
     if (HA_TOKEN && ACTIVE_BACKEND === 'plex' && !PLEX_USERNAME) {
@@ -5087,37 +5196,175 @@
       }
     })();
 
-    let comingSoonCache = { items: [], fetchedAt: 0 };
+    let comingSoonCache = { mode: '', items: [], fetchedAt: 0 };
 
-    function syncDisplayModeText() {
-      if (!marqueeHeading) return;
-      marqueeHeading.textContent = DISPLAY_MODE === 'coming_soon'
-        ? (COMING_SOON.title || 'Coming Soon')
-        : 'NOW SHOWING';
-      document.body.classList.toggle('display-coming-soon', DISPLAY_MODE === 'coming_soon');
+    // The marquee names whatever is on screen: a rotation poster says which
+    // section it belongs to, live playback (and the idle screen in the
+    // playback modes) says NOW SHOWING.
+    function marqueeTextFor(data) {
+      const soon = COMING_SOON.title || 'Coming Soon';
+      const recent = RECENTLY_ADDED.title || 'Recently Added';
+      if (data && data.comingSoon) return data.section === 'recently_added' ? recent : soon;
+      if (DISPLAY_MODE === 'coming_soon') return soon;
+      if (DISPLAY_MODE === 'recently_added') return recent;
+      return 'NOW SHOWING';
     }
 
+    function syncDisplayModeText(data) {
+      if (!marqueeHeading) return;
+      const text = marqueeTextFor(data);
+      if (marqueeHeading.textContent !== text) marqueeHeading.textContent = text;
+      fitMarqueeHeading();
+      const rotating = !!(data && data.comingSoon) || isRotationMode();
+      document.body.classList.toggle('display-coming-soon', rotating);
+      document.body.dataset.section = data && data.comingSoon
+        ? (data.section || 'coming_soon')
+        : (isRotationMode() ? DISPLAY_MODE : 'now_showing');
+    }
+
+    // Longer headings (RECENTLY ADDED, custom titles) must not spill out of
+    // the marquee: shrink the font until the text fits its box.
+    function fitMarqueeHeading() {
+      if (!marqueeHeading) return;
+      marqueeHeading.style.fontSize = '';
+      const box = marqueeHeading.parentElement;
+      if (!box) return;
+      // Leave a little air either side so the glow is not clipped.
+      const available = Math.floor(box.clientWidth * 0.94);
+      if (!available) return;
+      marqueeHeading.style.whiteSpace = 'nowrap';
+      const needed = marqueeHeading.scrollWidth;
+      if (needed > available) {
+        const current = parseFloat(getComputedStyle(marqueeHeading).fontSize) || 0;
+        if (current) marqueeHeading.style.fontSize = `${Math.floor(current * (available / needed) * 0.98)}px`;
+      }
+    }
+
+    const ROTATION_ENDPOINTS = {
+      coming_soon: '/api/coming-soon',
+      recently_added: '/api/recently-added',
+      showtime: '/api/showtime',
+    };
+
+    // Next poster for the rotation: Coming Soon, Recently Added, or both
+    // mixed (Showtime). Returns null when there is nothing to rotate, which
+    // leaves the normal idle screen up.
     async function fetchComingSoonData() {
       await serverModeReady;
-      let payload = null;
+      const mode = DISPLAY_MODE;
       if (SERVER_MODE) {
-        const resp = await fetch('/api/coming-soon', { cache: 'no-store' });
-        if (!resp.ok) return null;
-        payload = await resp.json();
-        if (payload && payload.title) COMING_SOON.title = payload.title;
-        if (payload && payload.imageType) COMING_SOON.imageType = payload.imageType;
-        if (payload && Number.isFinite(payload.cycleInterval)) COMING_SOON.cycleInterval = payload.cycleInterval;
-        comingSoonCache = { items: Array.isArray(payload.items) ? payload.items : [], fetchedAt: Date.now() };
-      } else if (Date.now() - comingSoonCache.fetchedAt > 15 * 60 * 1000) {
-        comingSoonCache = { items: await fetchComingSoonDirect(), fetchedAt: Date.now() };
+        let payload = null;
+        try {
+          const resp = await fetch(ROTATION_ENDPOINTS[mode] || ROTATION_ENDPOINTS.coming_soon, { cache: 'no-store' });
+          if (resp.ok) payload = await resp.json();
+        } catch (err) {
+          console.warn('Rotation feed fetch error:', err);
+        }
+        if (payload) {
+          if (mode === 'recently_added') {
+            if (payload.title) RECENTLY_ADDED.title = payload.title;
+          } else if (mode === 'coming_soon') {
+            if (payload.title) COMING_SOON.title = payload.title;
+          } else if (payload.titles) {
+            if (payload.titles.coming_soon) COMING_SOON.title = payload.titles.coming_soon;
+            if (payload.titles.recently_added) RECENTLY_ADDED.title = payload.titles.recently_added;
+          }
+          if (payload.imageType) COMING_SOON.imageType = payload.imageType;
+          if (Number.isFinite(payload.cycleInterval)) COMING_SOON.cycleInterval = payload.cycleInterval;
+          const fallbackSection = mode === 'recently_added' ? 'recently_added' : 'coming_soon';
+          comingSoonCache = {
+            mode,
+            items: (Array.isArray(payload.items) ? payload.items : [])
+              .map(item => ({ ...item, section: item.section || fallbackSection })),
+            fetchedAt: Date.now(),
+          };
+        } else if (comingSoonCache.mode !== mode || Date.now() - comingSoonCache.fetchedAt > 30 * 60 * 1000) {
+          // Feed unavailable: keep rotating what we already have for up to
+          // 30 minutes (a Radarr restart should not blank the kiosk), then
+          // give up until it comes back.
+          comingSoonCache = { mode, items: [], fetchedAt: 0 };
+        }
+      } else if (mode === 'recently_added') {
+        // Recently Added needs the add-on / Docker server.
+        comingSoonCache = { mode, items: [], fetchedAt: Date.now() };
+      } else if (comingSoonCache.mode !== mode || Date.now() - comingSoonCache.fetchedAt > 15 * 60 * 1000) {
+        const hasSource = (COMING_SOON.radarrUrl && COMING_SOON.radarrApiKey)
+          || (COMING_SOON.sonarrUrl && COMING_SOON.sonarrApiKey);
+        const direct = hasSource ? await fetchComingSoonDirect() : [];
+        comingSoonCache = {
+          mode,
+          items: direct.map(item => ({ ...item, section: 'coming_soon' })),
+          fetchedAt: Date.now(),
+        };
       }
 
-      syncDisplayModeText();
       const items = comingSoonCache.items;
       if (!items.length) return null;
       const intervalMs = Math.max(2, Number(COMING_SOON.cycleInterval) || 8) * 1000;
       const index = Math.floor(Date.now() / intervalMs) % items.length;
+      // Warm the browser cache with the poster after this one so the
+      // crossfade never waits on the network.
+      preloadRotationArtwork(items[(index + 1) % items.length]);
       return buildComingSoonMediaData(items[index]);
+    }
+
+    function rotationArtworkFor(item) {
+      const useFanart = COMING_SOON.imageType === 'fanart';
+      return useFanart
+        ? (item.fanartUrl || item.localFanartUrl || item.posterUrl || item.localPosterUrl || '')
+        : (item.posterUrl || item.localPosterUrl || item.fanartUrl || item.localFanartUrl || '');
+    }
+
+    let rotationPreloadImg = null;
+    function preloadRotationArtwork(item) {
+      const url = item ? rotationArtworkFor(item) : '';
+      if (!url) return;
+      rotationPreloadImg = new Image();
+      rotationPreloadImg.src = url;
+    }
+
+    // Badge text for a rotation poster. "when" is the green badge, "how"
+    // the blue one.
+    function rotationBadgesFor(item) {
+      const out = [];
+      if (item.section === 'recently_added') {
+        if (item.countdown) out.push({ kind: 'when', text: item.countdown });
+        if (item.episodeCount > 1) out.push({ kind: 'how', text: 'New episodes' });
+        else out.push({ kind: 'how', text: item.type === 'tv' ? 'New episode' : 'New movie' });
+        return out;
+      }
+      const shortDate = formatRotationShortDate(item.releaseDate);
+      const when = [item.countdown, shortDate].filter(Boolean).join(' \u00b7 ');
+      if (when) out.push({ kind: 'when', text: when });
+      const how = {
+        digital: 'Digital',
+        physical: 'Blu-ray',
+        cinema: 'In cinemas',
+        air: 'New episode',
+      }[item.releaseKind || (item.releaseType === 'cinema' ? 'cinema' : item.releaseType === 'air' ? 'air' : '')];
+      if (how) out.push({ kind: 'how', text: how });
+      return out;
+    }
+
+    function formatRotationShortDate(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(`${String(dateStr).substring(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    }
+
+    function renderRotationBadges(data) {
+      const el = document.getElementById('rotationBadges');
+      if (!el) return;
+      const badges = (data && data.comingSoon && Array.isArray(data.badges)) ? data.badges : [];
+      el.textContent = '';
+      for (const b of badges) {
+        const span = document.createElement('span');
+        span.className = `rotation-badge ${b.kind}`;
+        span.textContent = b.text;
+        el.appendChild(span);
+      }
+      el.classList.toggle('visible', badges.length > 0);
     }
 
     async function fetchComingSoonDirect() {
@@ -5257,16 +5504,16 @@
     }
 
     function buildComingSoonMediaData(item) {
-      const useFanart = COMING_SOON.imageType === 'fanart';
-      const artwork = useFanart
-        ? (item.fanartUrl || item.localFanartUrl || item.posterUrl || item.localPosterUrl || '')
-        : (item.posterUrl || item.localPosterUrl || item.fanartUrl || item.localFanartUrl || '');
+      const artwork = rotationArtworkFor(item);
       return {
+        section: item.section || 'coming_soon',
+        badges: rotationBadgesFor(item),
+        contentRating: item.contentRating || '',
         title: item.title || 'Coming Soon',
         subtitle: item.subtitle || '',
         contentType: item.type === 'tv' ? 'episode' : 'movie',
         artwork,
-        playerName: [item.countdown, item.releaseLabel].filter(Boolean).join(' / '),
+        playerName: item.releaseLabel || '',
         state: 'playing',
         duration: 0,
         position: 0,
@@ -5320,8 +5567,15 @@
 
     // ===== FETCH NOW-SHOWING DATA FROM HA =====
     async function fetchNowShowingData() {
-      if (DISPLAY_MODE === 'coming_soon') return fetchComingSoonData();
+      if (isRotationMode()) return fetchComingSoonData();
+      const live = await fetchLiveData();
+      // Showtime: playback always wins; otherwise fall through to the
+      // Recently Added / Coming Soon rotation.
+      if (live || DISPLAY_MODE !== 'showtime') return live;
+      return fetchComingSoonData();
+    }
 
+    async function fetchLiveData() {
       // Unified-server path: /api/state is already normalised.
       await serverModeReady;
       if (SERVER_MODE) {
@@ -5668,7 +5922,7 @@
       // page origin, not HA_URL (which points to Home Assistant).
       const artworkUrl = data.artwork.startsWith('http')
         ? data.artwork
-        : data.artwork.startsWith('/api/artwork')
+        : (data.artwork.startsWith('/api/artwork') || data.artwork.startsWith('/api/plex-art'))
           ? window.location.origin + data.artwork
           : `${HA_URL}${data.artwork}`;
 
@@ -5680,6 +5934,7 @@
       // changed — otherwise on_pause couldn't react to a pause event on the
       // same movie.
       currentMediaData = data;
+      syncDisplayModeText(data);
 
       if (isSameMedia) {
         // Same media, but playback state may have flipped (play ↔ pause).
@@ -5780,7 +6035,9 @@
         typeLabel = 'Music';
       }
 
-      if (data.comingSoon && data.countdown) {
+      const hasBadges = !!(data.comingSoon && data.badges && data.badges.length);
+      renderRotationBadges(data);
+      if (data.comingSoon && data.countdown && !hasBadges) {
         typeLabel += ' / ' + data.countdown;
       } else if (data.state === 'paused') {
         typeLabel += ' · Paused';
@@ -5835,6 +6092,8 @@
       currentMediaKey = '';
       currentMediaData = null;
       hideInfo();
+      syncDisplayModeText(null);
+      renderRotationBadges(null);
 
       posterLoadSeq++;
       if (posterSwapTimer) { clearTimeout(posterSwapTimer); posterSwapTimer = null; }
@@ -5890,9 +6149,9 @@
             const previousMode = DISPLAY_MODE;
             applyServerRuntimeConfig(data.config);
             applyVisualToggles();
-            syncDisplayModeText();
+            syncDisplayModeText(currentMediaData);
             syncFrameStyle();
-            if (DISPLAY_MODE === 'coming_soon') {
+            if (usesRotation()) {
               startComingSoonCycle();
               poll();
             } else {
@@ -5902,10 +6161,21 @@
             debugLogMsg(`[SSE] Config changed — displayMode: ${DISPLAY_MODE}`);
             return;
           }
+          // Rotation-only modes never show playback, so playback pushes
+          // must not interrupt the poster cycle.
+          if (isRotationMode()) return;
           // Server sends null payload when nothing is playing
           if (data && data.state) {
+            // Supersede any poll still in flight so a stale rotation
+            // poster cannot land on top of live playback.
+            pollSeq++;
             showMedia(data);
             debugLogMsg(`[SSE] State: ${data.state} | ${data.title || '?'}`);
+          } else if (DISPLAY_MODE === 'showtime') {
+            // Playback ended: go straight back to the rotation instead of
+            // flashing the idle screen.
+            void poll();
+            debugLogMsg('[SSE] No media — back to rotation');
           } else {
             // null or no state field = nothing playing
             showIdle();
@@ -5952,8 +6222,12 @@
       debugLogMsg('[coming-soon] cycle stopped');
     }
 
+    let pollSeq = 0;
     async function poll() {
+      const seq = ++pollSeq;
       const data = await fetchNowShowingData();
+      // A newer poll or an SSE playback push has taken over.
+      if (seq !== pollSeq) return;
       if (data) {
         showMedia(data);
         debugLogMsg(`State: ${data.state} | ${data.title || '?'}${data.seriesTitle ? ' — ' + data.seriesTitle : ''}`);
@@ -5974,7 +6248,7 @@
       startSseConnection();
       // Do an immediate poll so the first render is instant (before SSE delivers)
       void poll();
-      if (DISPLAY_MODE === 'coming_soon') startComingSoonCycle();
+      if (usesRotation()) startComingSoonCycle();
       startConnectionPolling();
       if (window.DEBUG_MODE) debugLogMsg('Debug mode enabled');
     }
@@ -5984,6 +6258,7 @@
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimeout);
       resizeTimeout = setTimeout(() => {
+        fitMarqueeHeading();
         if (VISUAL.frameStyle === 'bulbs') createOuterBulbs();
         if (document.getElementById('setupOverlay')?.classList.contains('visible')) {
           syncSetupVisualPreview();
