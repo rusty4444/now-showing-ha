@@ -6,10 +6,11 @@
   </a>
 </p>
 
-> **Showtime is the new name for Now Showing.** This README describes v3.0.0,
-> which puts Now Showing, Recently Added and Coming Soon in one add-on. The
-> add-on slug, image and kiosk URL are unchanged, so existing installs update
-> in place and keep their settings.
+> **Showtime is the new name for Now Showing.** This README describes v3.0.1,
+> which puts Now Showing, Recently Added and Coming Soon in one add-on and
+> refreshes the bundled Node server's ws dependency. The add-on slug, image
+> and kiosk URL are unchanged, so existing installs update in place and keep
+> their settings.
 
 A full-screen cinema marquee for Home Assistant. One kiosk page shows:
 
@@ -239,7 +240,7 @@ http://<docker-host>:8099/now_showing.html
 ```
 
 For the stable v2 release, keep `TAG=latest` or pin this release with
-`TAG=3.0.0`. For the rolling `dev` branch image, set this in `docker/.env`:
+`TAG=3.0.1`. For the rolling `dev` branch image, set this in `docker/.env`:
 
 ```env
 TAG=dev

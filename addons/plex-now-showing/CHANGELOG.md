@@ -3,6 +3,12 @@
 All notable changes to the Showtime add-on (formerly Now Showing) will be
 documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 3.0.1 - 2026-12-21
+
+### Changed
+- Updated the Node server's `ws` dependency from `8.23.2` to `8.23.3`. The add-on uses `ws` only to connect to your own Home Assistant, so the patch refresh keeps the existing API usage and behaviour.
+- Aligned the Home Assistant add-on and Node server version metadata at `3.0.1`.
+
 ## 3.0.0 - 2026-12-16
 
 Now Showing is now **Showtime**: Now Showing, Recently Added and Coming Soon in

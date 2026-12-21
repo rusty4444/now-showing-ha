@@ -6,30 +6,10 @@ long-lived access token, no Docker command line.
 
 Showtime was called Now Showing before 3.0. Existing installs update in place.
 
-## What's new in 3.0.0
+## What's new in 3.0.1
 
-- **Showtime mode** — set `display_mode: showtime` and one kiosk does all
-  three. It shows Now Showing while something plays, and rotates Recently
-  Added and Coming Soon posters the rest of the time. The marquee changes to
-  match the poster on screen.
-- **Recently Added** — the newest movies and shows in your library, from
-  Radarr/Sonarr import history or from Plex. Also available on its own with
-  `display_mode: recently_added`.
-- **Badges** — rotation posters carry a green "when" badge ("Added yesterday",
-  "In 5 days · 21 Dec") and a blue "how" badge ("Digital", "Blu-ray",
-  "In cinemas", "New episode").
-- **Dashboard cards included** — switch on `lovelace_cards` and the add-on
-  installs the Coming Soon Card and Recently Added Media Card for your
-  dashboards, no HACS needed. This is why the update asks for access to the
-  Home Assistant config folder.
-- **Cleaner bulb chase** — the marquee bulbs alternate one on, one off around
-  the frame.
-- **API keys stay on the server** — the Coming Soon feed no longer includes
-  your Radarr and Sonarr API keys in fallback artwork URLs. If your kiosk
-  port was reachable by people who should not have those keys, regenerate
-  them after updating.
-- **Nothing changes until you opt in** — the slug, image, kiosk URL and your
-  saved settings are untouched, and the default mode is still `now_showing`.
+- **WebSocket client update** — updates `ws` from `8.23.2` to `8.23.3`, a patch refresh of the Node server dependency; existing client API usage is unchanged.
+- **Version alignment** — the add-on and Node server metadata are aligned at `3.0.1`; configuration options and behaviour are unchanged.
 
 ## What's new in 2.3.13
 

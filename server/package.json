@@ -1,6 +1,6 @@
 {
   "name": "plex-now-showing-server",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Serves the Showtime kiosk (Now Showing, Recently Added, Coming Soon) and proxies Home Assistant plus Plex metadata so tokens stay server-side.",
   "type": "module",
   "engines": {
