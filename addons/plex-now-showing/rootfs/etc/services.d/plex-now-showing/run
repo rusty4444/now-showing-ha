@@ -32,6 +32,7 @@ export_opt() {
 export_opt BACKEND           backend
 export_opt DISPLAY_MODE      display_mode
 export_opt PLAYER            player
+export_opt PLAYERS           players
 export_opt PLEX_URL          plex_url
 export_opt PLEX_TOKEN        plex_token
 export_opt PLEX_USERNAME     plex_username
@@ -122,6 +123,7 @@ export_opt VISUAL_CORNER_RADIUS_PX    visual_corner_radius_px
 bashio::log.info "Backend:                  ${BACKEND:-plex}"
 bashio::log.info "Display mode:             ${DISPLAY_MODE:-now_showing}"
 bashio::log.info "Player entity:            ${PLAYER:-<auto>}"
+bashio::log.info "Watched players:          ${PLAYERS:-<none>}"
 bashio::log.info "Plex URL configured:      $([[ -n "${PLEX_URL}"   ]] && echo yes || echo no)"
 bashio::log.info "Plex token configured:    $([[ -n "${PLEX_TOKEN}" ]] && echo yes || echo no)"
 bashio::log.info "Legacy Plex player:       ${PLEX_PLAYER:-<none>}"

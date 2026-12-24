@@ -53,6 +53,7 @@ options:
   display_mode: now_showing
   backend: plex
   player: ""
+  players: ""
   plex_url: ""
   plex_token: ""
   plex_username: ""
@@ -139,6 +140,7 @@ schema:
   display_mode: "list(now_showing|showtime|recently_added|coming_soon)"
   backend: "list(plex|jellyfin|emby|kodi|apple_tv|streaming|kaleidescape)"
   player: "str?"
+  players: "str?"
   plex_url: "str?"
   plex_token: "password?"
   plex_username: "str?"

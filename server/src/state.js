@@ -10,6 +10,7 @@ export function normalise(states, {
   backend = 'plex',
   player = '',
   plexPlayer = '',
+  players = '',
   plexUsername = '',
 } = {}) {
   if (!Array.isArray(states)) return null;
@@ -17,6 +18,16 @@ export function normalise(states, {
   const backendId = normaliseBackend(backend);
   const rule = getBackendRule(backendId);
   const pinnedPlayer = player || plexPlayer || rule.defaultPlayer || '';
+
+  // Watched-player list: exactly these entities, whatever backend they belong
+  // to. A single pin (player / plexPlayer) takes precedence over the list.
+  const watched = parsePlayers(players);
+  if (!player && !plexPlayer && watched.length > 0) {
+    const listed = watched.map(id => states.find(s => s.entity_id === id));
+    const current = listed.find(s => s?.state === 'playing')
+      || listed.find(s => s?.state === 'paused');
+    return current ? shape(current) : null;
+  }
 
   // Specific player pinned in config -> use only that one.
   if (pinnedPlayer) {
@@ -46,6 +57,10 @@ export function normalise(states, {
   if (mine.length === 0) return null;
 
   return shape(mine[0]);
+}
+
+function parsePlayers(value) {
+  return String(value || '').split(',').map(s => s.trim()).filter(Boolean);
 }
 
 function isBackendPlayer(state, rule) {

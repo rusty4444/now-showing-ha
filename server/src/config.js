@@ -45,6 +45,7 @@ export function loadConfig(env = process.env) {
     plexToken: env.PLEX_TOKEN || '',
     plexUsername: env.PLEX_USERNAME || '',
     plexPlayer: env.PLEX_PLAYER || '',
+    players: env.PLAYERS || '',
     landscape: parseBool(env.LANDSCAPE, false),
     theme: env.THEME || 'classic-gold',
     poll: parseInt(env.POLL || '5000', 10),

@@ -76,6 +76,7 @@ and `/api/setup` only surface a `*Set` boolean per secret (e.g.
 | `DISPLAY_MODE` | `now_showing` | `showtime` (Now Showing while playing, otherwise a Recently Added + Coming Soon rotation), or one alone: `now_showing`, `recently_added`, `coming_soon` |
 | `BACKEND` | `plex` | Media backend to watch: `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, or `kaleidescape` |
 | `PLAYER` | – | Optional exact `media_player` entity id. Leave empty to auto-detect active players for `BACKEND` |
+| `PLAYERS` | – | Comma-separated entity ids to watch, from any backend. Playing beats paused, then list order. Ignored when `PLAYER` or `PLEX_PLAYER` is set |
 | `PLEX_URL` / `PLEX_TOKEN` | – | Required together if you want `/api/media-info/:ratingKey` |
 | `PLEX_USERNAME` | – | Filters which `media_player.plex_*` entities count as "yours" |
 | `PLEX_PLAYER` | – | Legacy Plex-only player pin; prefer `PLAYER` for new installs |

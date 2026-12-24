@@ -184,3 +184,56 @@ test('handles non-array input defensively', () => {
   assert.equal(normalise(undefined), null);
   assert.equal(normalise({}), null);
 });
+
+const theater = (kodi, appleTv) => [
+  { entity_id: 'media_player.coreelec', state: kodi, attributes: { media_title: 'Kodi Film' } },
+  { entity_id: 'media_player.theater_theater_appletv', state: appleTv, attributes: { media_title: 'Apple TV Film' } },
+];
+const players = 'media_player.coreelec, media_player.theater_theater_appletv';
+
+test('players: first listed wins when both are playing', () => {
+  assert.equal(normalise(theater('playing', 'playing'), { players }).title, 'Kodi Film');
+});
+
+test('players: second listed is shown while the first is idle', () => {
+  assert.equal(normalise(theater('idle', 'playing'), { players }).title, 'Apple TV Film');
+});
+
+test('players: playing beats an earlier paused entity', () => {
+  assert.equal(normalise(theater('paused', 'playing'), { players }).title, 'Apple TV Film');
+});
+
+test('players: paused is shown when nothing is playing', () => {
+  assert.equal(normalise(theater('idle', 'paused'), { players }).state, 'paused');
+});
+
+test('players: all idle or missing returns null, ignoring unlisted players', () => {
+  assert.equal(normalise([...states, ...theater('idle', 'off')], { players }), null);
+  assert.equal(normalise(states, { players: 'media_player.missing' }), null);
+});
+
+test('players: a single pin takes precedence', () => {
+  for (const key of ['player', 'plexPlayer']) {
+    const r = normalise(theater('playing', 'playing'), {
+      players, [key]: 'media_player.theater_theater_appletv',
+    });
+    assert.equal(r.title, 'Apple TV Film');
+  }
+});
+
+test('players: empty list leaves auto-detect and pin behaviour unchanged', () => {
+  for (const options of [
+    {},
+    { plexUsername: 'rusty' },
+    { plexUsername: 'nobody' },
+    { backend: 'apple_tv' },
+    { player: 'media_player.plex_plex_for_lg_tv' },
+  ]) {
+    for (const empty of ['', ' , ']) {
+      assert.deepEqual(
+        normalise(states, { ...options, players: empty }),
+        normalise(states, options),
+      );
+    }
+  }
+});

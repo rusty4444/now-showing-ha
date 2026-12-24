@@ -38,6 +38,7 @@ services:
       # ---- Backend selection ----
       BACKEND: "${BACKEND:-plex}"
       PLAYER: "${PLAYER:-}"
+      PLAYERS: "${PLAYERS:-}"
 
       # ---- Plex (optional; needed for codec/HDR info panel) ----
       PLEX_URL: "${PLEX_URL:-}"

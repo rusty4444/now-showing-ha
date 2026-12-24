@@ -3,6 +3,15 @@
 All notable changes to the Showtime add-on (formerly Now Showing) will be
 documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Watched player list** (`players` / `PLAYERS`). One instance can follow
+  several `media_player` entities from different integrations, such as Kodi and
+  an Apple TV. A playing entity wins over a paused one, then list order decides.
+  `player` and `plex_player` take precedence, and nothing changes when the list
+  is empty.
+
 ## 3.0.1 - 2026-12-21
 
 ### Changed

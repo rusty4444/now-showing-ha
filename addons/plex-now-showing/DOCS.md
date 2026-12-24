@@ -28,6 +28,7 @@ probe of `/api`) and switches to `/api/state`. Plex-only metadata calls use
 | `display_mode` | `now_showing` | `showtime` shows Now Showing while something plays and rotates Recently Added and Coming Soon posters the rest of the time. `now_showing`, `recently_added` and `coming_soon` each show one of the three on its own. See [Showtime mode](#showtime-mode). |
 | `backend` | `plex` | Media backend to watch: `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, or `kaleidescape`. Use `streaming` for Roku, Google TV, Android TV, Apple TV, or any `media_player` exposing `app_name`. |
 | `player` | _empty_ | Optional exact `media_player` entity id. Leave empty to auto-detect active players for `backend`. |
+| `players` | _empty_ | Comma-separated `media_player` entity ids to watch, from any backend. A `playing` entity beats a `paused` one, then list order decides. `player` and `plex_player` take precedence. See [Watching several players](#watching-several-players). |
 | `plex_url` | _empty_ | e.g. `https://plex.example.com:32400`. Needed for the info panel. |
 | `plex_token` | _empty_ | Plex `X-Plex-Token`. Required together with `plex_url`. |
 | `plex_username` | _empty_ | Optional filter for `media_player.plex_*` entities. Leave empty to show the first active Plex player. |
@@ -321,6 +322,23 @@ browser.
 Leave `proxy_secret` and `allowed_origins` empty for LAN-only use; Ingress
 already authenticates through HA. If you expose `8099/tcp` externally, set
 both — the server refuses non-matching requests.
+
+## Watching several players
+
+One instance can cover sources on different integrations. For a theater where
+either Kodi or an Apple TV is in use:
+
+```yaml
+player: ""
+plex_player: ""
+players: media_player.coreelec, media_player.theater_theater_appletv
+```
+
+The kiosk shows whichever of the two is playing and returns to its idle screen
+(or the Showtime rotation) when neither is. A `playing` entity beats a `paused`
+one, then the earlier entry wins. Only the listed entities are considered,
+whatever `backend` is set to. If `player` or `plex_player` is set, it takes
+precedence and the list is ignored.
 
 ## Kiosk setup (Fully Kiosk)
 

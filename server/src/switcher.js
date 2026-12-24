@@ -140,6 +140,7 @@ export function createSwitcher({
         backend: config.backend,
         player: config.player,
         plexPlayer: config.plexPlayer,
+        players: config.players,
         plexUsername: config.plexUsername,
       });
     } catch (err) {

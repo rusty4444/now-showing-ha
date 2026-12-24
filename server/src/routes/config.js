@@ -38,6 +38,7 @@ export function configRoute({ config }) {
       displayMode: config.displayMode || 'now_showing',
       backend: config.backend || 'plex',
       player: config.player || '',
+      players: config.players || '',
       // Plex metadata API surfaces (URL non-sensitive; token boolean only).
       plex: {
         urlSet: !!config.plexUrl,
