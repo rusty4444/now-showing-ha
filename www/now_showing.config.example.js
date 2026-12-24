@@ -20,6 +20,7 @@ window.NOW_SHOWING_CONFIG = {
   displayMode: 'now_showing', // now_showing | coming_soon
   backend: 'plex',    // plex | jellyfin | emby | kodi | apple_tv | streaming | kaleidescape
   player:  '',        // optional: lock to a specific media_player entity id
+  players: '',        // optional: comma-separated entity ids to watch; ignored when player is set
 
   // Coming Soon mode (Radarr/Sonarr). Used when displayMode is coming_soon.
   comingSoonTitle: 'Coming Soon',

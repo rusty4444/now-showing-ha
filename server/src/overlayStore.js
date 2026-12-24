@@ -38,6 +38,7 @@ export const OVERLAY_TOP_KEYS = [
   'displayMode',
   'backend',
   'player',
+  'players',
   'plexUrl',
   'plexUsername',
   'landscape',

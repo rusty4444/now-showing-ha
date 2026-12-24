@@ -468,3 +468,12 @@ test('TMDB API key is preserved verbatim (both v3 and v4 shapes)', () => {
   const v4 = loadConfig({ SUPERVISOR_TOKEN: 'x', TMDB_API_KEY: v4Token });
   assert.equal(v4.config.comingSoon.tmdb.apiKey, v4Token);
 });
+
+test('PLAYERS is kept as a comma-separated string and defaults to empty', () => {
+  const env = { HA_URL: 'http://ha', HA_TOKEN: 't' };
+  assert.equal(loadConfig(env).config.players, '');
+  assert.equal(
+    loadConfig({ ...env, PLAYERS: 'media_player.a, media_player.b' }).config.players,
+    'media_player.a, media_player.b',
+  );
+});

@@ -20,6 +20,13 @@ configuration:
       media_player.living_room_apple_tv, media_player.living_room_roku, or
       media_player.kaleidescape_theater. Leave empty to auto-detect active
       players for the selected backend.
+  players:
+    name: Watched players
+    description: >-
+      Comma-separated media_player entity ids, which can come from different
+      integrations, e.g. media_player.coreelec,
+      media_player.theater_theater_appletv. A playing entity wins over a paused
+      one, then list order decides. Ignored when a single player is pinned.
   plex_url:
     name: Plex URL
     description: >-

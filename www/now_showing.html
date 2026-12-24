@@ -2244,6 +2244,12 @@
             <datalist id="cfgPlayerOptions"></datalist>
             <div class="hint" id="cfgPlayerHint">Optional. Leave blank to auto-detect an active player.</div>
           </div>
+
+          <div class="setup-field">
+            <label for="cfgPlayers">Watched Players</label>
+            <input id="cfgPlayers" type="text" placeholder="media_player.coreelec, media_player.living_room_apple_tv" autocomplete="off">
+            <div class="hint">Optional. Comma-separated entity ids from any backend. Playing beats paused, then list order. Ignored when Player Entity is set.</div>
+          </div>
         </div>
 
         <div class="setup-row" id="cfgLoadPlayersRow" style="margin-top:0;">
@@ -2916,6 +2922,8 @@
     const PLAYER        = readConfig('player',       { aliases: ['mediaPlayer', 'media_player', 'entity', 'entityId', 'entity_id', 'jellyfinEntity', 'jellyfin_entity', 'embyEntity', 'emby_entity', 'kodiEntity', 'kodi_entity'] });
     const PLEX_USERNAME = readConfig('plexUsername', { aliases: ['username', 'plex_username'] });
     const PLEX_PLAYER   = readConfig('plexPlayer',   { aliases: ['player', 'plex_player'], defaultValue: PLAYER });
+    const PLAYERS       = String(readConfig('players'))
+      .split(',').map(s => s.trim()).filter(Boolean);
     const PLEX_URL      = readConfig('plexUrl',      { aliases: ['plex_url'] });
     const PLEX_TOKEN    = readConfig('plexToken',    { aliases: ['plex_token'], sensitive: true });
     const LANDSCAPE_MODE = readBool('landscape', runtimeConfig.landscape === true);
@@ -3406,6 +3414,7 @@
       ['backend', 'cfgBackend', BACKEND],
       ['plexUsername', 'cfgPlexUsername', ''],
       ['player', 'cfgPlayer', ''],
+      ['players', 'cfgPlayers', ''],
       ['plexUrl', 'cfgPlexUrl', ''],
       ['plexToken', 'cfgPlexToken', ''],
       ['comingSoonTitle', 'cfgComingSoonTitle', 'Coming Soon'],
@@ -3756,6 +3765,7 @@
       fillFromServer('cfgDisplayMode', body.displayMode);
       fillFromServer('cfgBackend', body.backend);
       fillFromServer('cfgPlayer', body.player);
+      fillFromServer('cfgPlayers', body.players);
       fillFromServer('cfgLandscape', body.landscape);
       fillFromServer('cfgPlexUrl', plex2.url);
       fillFromServer('cfgPlexUsername', plex2.username);
@@ -4426,6 +4436,7 @@
         displayMode: val('cfgDisplayMode'),
         backend: val('cfgBackend'),
         player: val('cfgPlayer'),
+        players: val('cfgPlayers'),
         plexUrl: val('cfgPlexUrl'),
         plexUsername: val('cfgPlexUsername'),
         landscape: bool('cfgLandscape'),
@@ -5631,6 +5642,15 @@
           const playerState = states.find(s => s.entity_id === pinnedPlayer);
           if (!playerState || !isPlayingState(playerState)) return null;
           return buildMediaData(playerState);
+        }
+
+        // Watched-player list, any backend: playing beats paused, then list
+        // order. Mirrors normalise() in server/src/state.js.
+        if (PLAYERS.length > 0) {
+          const listed = PLAYERS.map(id => states.find(s => s.entity_id === id));
+          const current = listed.find(s => s?.state === 'playing')
+            || listed.find(s => s?.state === 'paused');
+          return current ? buildMediaData(current) : null;
         }
 
         const rule = BACKEND_RULES[backend] || BACKEND_RULES.plex;

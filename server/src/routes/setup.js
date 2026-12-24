@@ -105,6 +105,7 @@ export function sanitizeOverlayInput(body) {
         break;
       }
       case 'player':
+      case 'players':
       case 'plexUsername':
       case 'fullyKiosksRaw': {
         const s = asString(raw, 8192);
@@ -472,6 +473,7 @@ export function effectiveSetupView(config) {
     displayMode: config.displayMode || 'now_showing',
     backend: config.backend || 'plex',
     player: config.player || '',
+    players: config.players || '',
     landscape: !!config.landscape,
     plex: {
       urlSet: !!config.plexUrl,

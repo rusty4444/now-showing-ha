@@ -131,6 +131,7 @@ test('GET /api/config defaults every visual toggle off', async () => {
       displayMode: 'now_showing',
       backend: 'plex',
       player: '',
+      players: '',
       plex: {
         urlSet: true,
         url: 'https://plex.example:32400',

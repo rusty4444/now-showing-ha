@@ -392,6 +392,7 @@ Equivalent URL hash example:
 | Display mode | `display_mode` | `DISPLAY_MODE` | `displayMode` | `now_showing` (default), `showtime`, `recently_added`, `coming_soon` |
 | Media backend | `backend` | `BACKEND` | `backend` | `plex`, `jellyfin`, `emby`, `kodi`, `apple_tv`, `streaming`, `kaleidescape` |
 | Exact player pin | `player` | `PLAYER` | `player` | Any `media_player.*` entity ID |
+| Watched player list | `players` | `PLAYERS` | `players` | Comma-separated `media_player.*` entity IDs from any backend. See below |
 | Plex username filter | `plex_username` | `PLEX_USERNAME` | `plexUsername` | Optional Plex username; blank shows the first active Plex player |
 | Legacy Plex player pin | `plex_player` | `PLEX_PLAYER` | `plexPlayer` | Prefer `player` for new installs |
 | Plex server URL | `plex_url` | `PLEX_URL` | `plexUrl` | Optional; enables Plex metadata |
@@ -402,6 +403,20 @@ Equivalent URL hash example:
 | Media-info cache | `media_info_ttl_ms` | `MEDIA_INFO_TTL_MS` | Server only | Default `600000` |
 | API shared secret | `proxy_secret` | `PROXY_SECRET` | Server only | Optional `X-Proxy-Secret` hardening |
 | Origin allowlist | `allowed_origins` | `ALLOWED_ORIGINS` | Server only | Comma-separated origins |
+
+Use `players` to cover sources on different integrations with one instance, for
+example a theater with Kodi and an Apple TV:
+
+```yaml
+players: media_player.coreelec, media_player.theater_theater_appletv
+```
+
+Only the listed entities are considered, whatever `backend` is set to. A
+`playing` entity beats a `paused` one, then the earlier entry wins, and the
+screen goes idle when none are playing or paused. `player` (or the legacy
+`plex_player`) takes precedence, so leave both empty to use the list. In
+frontend-only mode `plexPlayer` only applies with the `plex` backend, as before.
+The `plex_username` filter does not apply to listed entities.
 
 ## Showtime Mode
 

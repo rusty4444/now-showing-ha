@@ -17,6 +17,7 @@ export function stateRoute({ haClient, cache, config }) {
           backend: config.backend,
           player: config.player,
           plexPlayer: config.plexPlayer,
+          players: config.players,
           plexUsername: config.plexUsername,
         });
         cache.set('state', payload);
