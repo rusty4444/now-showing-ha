@@ -8,13 +8,14 @@
 // the /api/state payload to hit here.
 
 import { Router } from 'express';
+import { safeProxyPath, HA_ARTWORK_PREFIXES } from './proxyPath.js';
 
 export function artworkRoute({ config, fetchImpl = globalThis.fetch }) {
   const r = Router();
 
   r.get('/api/artwork', async (req, res) => {
-    const path = String(req.query.path || '');
-    if (!path.startsWith('/')) {
+    const path = safeProxyPath(req.query.path, HA_ARTWORK_PREFIXES);
+    if (!path) {
       return res.status(400).json({ error: 'path_must_be_ha_relative' });
     }
 
